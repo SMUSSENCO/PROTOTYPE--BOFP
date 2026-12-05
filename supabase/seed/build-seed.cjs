@@ -21,7 +21,7 @@ const fee = (p, n) => Math.ceil(p * n / 2);
 
 /* ---------- reference ---------- */
 const LEAGUES = [['epl', 'EPL', 1], ['seriea', 'Serie A', 2], ['laliga', 'La Liga', 3], ['ligue1', 'Ligue 1', 4], ['bundesliga', 'Bundesliga', 5], ['por', 'Liga Portugal', 6]];
-const WARN = new Set(['Lazio', 'Fiorentina', 'Tottenham Hotspur']); // «Акции могут быть исключены» on the screenshots
+const WARN = new Set(['Lazio', 'Fiorentina', 'Tottenham Hotspur', 'Newcastle United']); // «Акции могут быть исключены» on the screenshots
 // top-3 shareholders («Крупнейшие акционеры») from the screenshots, % of shares held by players
 const TOP3 = { Barcelona: [2, 2, 1], 'Bayern Munich': [3, 2, 2], Chelsea: [2, 1, 1], Juventus: [2, 1, 1], Lazio: [2, 1, 1], 'S.L. Benfica': [3, 3, 3] };
 // stocks the archive has no header for: values from the market list screenshots
@@ -59,7 +59,7 @@ const ledger = [];
 const wallet = new Map(accounts.map(a => [a.id, { av: 0, lk: 0 }]));
 const move = (a, av, lk, reason, comment, ref) => { const w = wallet.get(a.id); w.av += av; w.lk += lk; ledger.push({ a, av, lk, reason, comment, ref }); };
 [owner, ...tests].forEach(a => move(a, 50e6 * COIN, 0, 'credit', 'Стартовый баланс: 50 000 000 коинов'));
-move(mm, 200e6 * COIN, 0, 'credit', 'Стартовый баланс маркетмейкера: 200 000 000 коинов');
+move(mm, 1e9 * COIN, 0, 'credit', 'Стартовый баланс маркетмейкера: 1 000 000 000 коинов');
 holders.forEach(a => move(a, 20e6 * COIN, 0, 'credit', 'Стартовый баланс держателя: 20 000 000 коинов'));
 
 /* ---------- stocks: holdings, book, history ---------- */
@@ -83,8 +83,10 @@ for (const c of clubs) {
   const H = new Map();
   const give = (a, n) => H.set(a, (H.get(a) || 0) + n);
   give(owner, c.owner_qty);
-  give(mm, Math.round(held * 0.015));
-  let pool = held - c.owner_qty - Math.round(held * 0.015);
+  // the market maker keeps about 2% of the stock and never fewer than 50 shares
+  const mmQty = Math.max(50, Math.round(held * 0.02));
+  give(mm, mmQty);
+  let pool = held - c.owner_qty - mmQty;
   if (c.name === 'Arsenal') NAMED.forEach(([n, qty], i) => { give(holders[i], qty); pool -= qty; });
   else {
     const top = (TOP3[c.name] || [2, 2, 2]).map(p => Math.round(held * (p + 0.2 + rnd() * 0.25) / 100));
@@ -111,8 +113,15 @@ for (const c of clubs) {
   p = Math.min(...bids.map(x => x[0]));
   for (let i = 0; i < ri(5, 8); i++) { p -= Math.max(1, Math.round(last * (0.001 + rnd() * 0.006))); bids.push([p, rnd() < 0.15 ? ri(50, 150) : ri(1, 40)]); }
 
-  // the owner's reserve («зарезервировано») sits on deeper ask levels as the owner's own sell orders
-  let res = c.owner_reserved || 0;
+  // the owner's own orders seen in the book (a badge on the level) take those levels first
+  const takeOwn = (list, own, side) => (own || []).forEach(([price, n]) => {
+    const lv = list.find(x => x[0] === price); lv[1] -= n;
+    if (side === 'sell') { orders.push({ a: owner, c, side, price, qty: n }); hrow.get(owner).reserved += n; }
+    else { const lock = price * n * COIN + fee(price, n); orders.push({ a: owner, c, side, price, qty: n, locked: lock }); }
+  });
+  takeOwn(asks, c.owner_asks, 'sell'); takeOwn(bids, c.owner_bids, 'buy');
+  // the rest of the owner's reserve («зарезервировано») sits on deeper ask levels as the owner's own sell orders
+  let res = (c.owner_reserved || 0) - (c.owner_asks || []).reduce((t, x) => t + x[1], 0);
   const deep = asks.slice(c.asks.length || 3).sort((x, y) => x[0] - y[0]);
   for (let i = 0; res > 0; i++) {
     const n = i === deep.length - 1 || i >= 2 ? res : Math.max(1, Math.round(res * (0.3 + rnd() * 0.3)));
@@ -122,8 +131,9 @@ for (const c of clubs) {
   // other players' sells come from their free shares, buys from their coins
   for (const [price, qty] of asks) {
     let left = qty;
+    if (!left) continue;
     while (left > 0) {
-      const cand = [...hrow.values()].filter(r => r.a.kind !== 'owner' && r.qty - r.reserved > 0).sort((x, y) => (y.qty - y.reserved) - (x.qty - x.reserved));
+      const cand = [...hrow.values()].filter(r => r.a.kind === 'holder' && r.qty - r.reserved > 0).sort((x, y) => (y.qty - y.reserved) - (x.qty - x.reserved));
       const r = cand[ri(0, Math.min(5, cand.length - 1))];
       const n = Math.min(left, r.qty - r.reserved, left > 30 && rnd() < 0.5 ? Math.ceil(left / 2) : left);
       orders.push({ a: r.a, c, side: 'sell', price, qty: n }); r.reserved += n; left -= n;
@@ -131,6 +141,7 @@ for (const c of clubs) {
   }
   for (const [price, qty] of bids) {
     let left = qty;
+    if (!left) continue;
     while (left > 0) {
       const a = rnd() < 0.2 ? mm : pick(holders);
       const n = left > 30 && rnd() < 0.5 ? Math.ceil(left / 2) : left;
@@ -177,7 +188,7 @@ L.push(`insert into public.leagues (code, name, sort) values ${LEAGUES.map(([c, 
 L.push(`insert into public.clubs (id, name, league, uefa_rank) values\n${clubs.map(c => `(${c.id}, ${q(c.name)}, ${q(c.league)}, ${c.uefa})`).join(',\n')};`);
 L.push(`select setval('public.clubs_id_seq', ${clubs.length});`);
 L.push(`insert into public.instruments (id, exclusion_warning) values ${clubs.map(c => `(${c.id}, ${WARN.has(c.name)})`).join(', ')};`);
-L.push(`insert into public.market_config (key, value, note) values ('fee_rate', '0.005', 'Комиссия 0,5% с покупателя и с продавца, уходит на счёт КУБЫШКА'), ('price_step', '1', 'Шаг цены, коины'), ('money_unit', '100', 'Деньги хранятся в сотых коина');`);
+L.push(`insert into public.market_config (key, value, note) values ('fee_rate', '0.005', 'Комиссия 0,5% с покупателя и с продавца, уходит на счёт КУБЫШКА'), ('price_step', '1', 'Шаг цены, коины'), ('money_unit', '100', 'Деньги хранятся в сотых коина'), ('mm_target_pct', '2', 'Маркетмейкер держит около 2% акций каждого клуба'), ('mm_min_shares', '50', 'Маркетмейкер не опускается ниже 50 акций'), ('exclusion_rule', '"no_eurocups"', 'Плашка «Акции могут быть исключены»: акции исчезнут, если клуб не попадёт в еврокубки');`);
 L.push(`insert into public.accounts (id, login, display_name, kind) values\n${accounts.map(a => `(${q(a.id)}, ${q(a.login)}, ${q(a.name)}, ${q(a.kind)})`).join(',\n')};`);
 L.push(`insert into public.wallets (account_id, available, locked) values\n${accounts.map(a => `(${q(a.id)}, ${wallet.get(a.id).av}, ${wallet.get(a.id).lk})`).join(',\n')};`);
 L.push(`insert into public.holdings (account_id, instrument_id, qty, reserved, avg_cost) values\n${holdings.map(h => `(${q(h.a.id)}, ${h.inst}, ${h.qty}, ${h.reserved}, ${h.avg})`).join(',\n')};`);

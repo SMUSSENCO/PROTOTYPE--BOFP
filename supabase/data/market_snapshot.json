@@ -1,6 +1,6 @@
 {
  "snapshot": "2026-12-05 13:48",
- "source": "order_book.txt + screenshots",
+ "source": "order_book.txt + screenshots + Sporting CP, Newcastle United, Fiorentina screenshots 2026-12-05 21:19-21:26",
  "clubs": [
   {
    "name": "Arsenal",
@@ -464,41 +464,57 @@
    "name": "Fiorentina",
    "uefa": 20,
    "league": "seriea",
-   "last": 6688,
-   "vol24": null,
-   "chg24": null,
-   "max24": null,
-   "min24": null,
-   "bid": 5918,
-   "ask": 6686,
-   "held": null,
+   "last": 6686,
+   "vol24": 310,
+   "chg24": 795,
+   "max24": 6688,
+   "min24": 5891,
+   "bid": 6080,
+   "ask": 6685,
+   "held": 17659,
    "owner_qty": 254,
-   "owner_reserved": null,
+   "owner_reserved": 71,
    "asks": [
     [
+     6685,
+     5
+    ],
+    [
      6686,
-     16
+     13
     ],
     [
      6687,
      105
+    ],
+    [
+     6688,
+     10
     ]
    ],
    "bids": [
     [
-     5918,
-     18
+     6080,
+     3
     ],
     [
-     5917,
-     100
+     6078,
+     78
+    ],
+    [
+     6069,
+     39
+    ],
+    [
+     6053,
+     4
+    ],
+    [
+     5991,
+     1
     ]
    ],
-   "missing": [
-    "vol24",
-    "max24",
-    "held"
-   ]
+   "missing": []
   },
   {
    "name": "Inter Milan",
@@ -586,7 +602,13 @@
      1
     ]
    ],
-   "missing": []
+   "missing": [],
+   "owner_asks": [
+    [
+     8010,
+     4
+    ]
+   ]
   },
   {
    "name": "Lazio",
@@ -746,11 +768,21 @@
      2
     ],
     [
+     6701,
+     21
+    ],
+    [
      6700,
      20
     ]
    ],
-   "missing": []
+   "missing": [],
+   "owner_bids": [
+    [
+     6701,
+     21
+    ]
+   ]
   },
   {
    "name": "Milan",
@@ -818,24 +850,57 @@
    "name": "Newcastle United",
    "uefa": 71,
    "league": "epl",
-   "last": 7497,
-   "vol24": null,
-   "chg24": null,
-   "max24": null,
-   "min24": null,
-   "bid": null,
-   "ask": null,
-   "held": null,
+   "last": 7294,
+   "vol24": 5,
+   "chg24": -203,
+   "max24": 7497,
+   "min24": 7294,
+   "bid": 7294,
+   "ask": 7497,
+   "held": 22876,
    "owner_qty": 439,
-   "owner_reserved": null,
-   "asks": [],
-   "bids": [],
-   "missing": [
-    "vol24",
-    "max24",
-    "held",
-    "bid"
-   ]
+   "owner_reserved": 0,
+   "asks": [
+    [
+     7497,
+     9
+    ],
+    [
+     7498,
+     1
+    ],
+    [
+     7499,
+     19
+    ],
+    [
+     7500,
+     19
+    ]
+   ],
+   "bids": [
+    [
+     7294,
+     22
+    ],
+    [
+     7280,
+     5
+    ],
+    [
+     7219,
+     1
+    ],
+    [
+     7200,
+     9
+    ],
+    [
+     7189,
+     89
+    ]
+   ],
+   "missing": []
   },
   {
    "name": "Paris Saint-Germain",
@@ -1017,23 +1082,70 @@
    "name": "Sporting CP",
    "uefa": 14,
    "league": "por",
-   "last": 9183,
-   "vol24": null,
-   "chg24": null,
-   "max24": null,
-   "min24": null,
-   "bid": null,
-   "ask": null,
-   "held": null,
-   "owner_qty": 15,
-   "owner_reserved": null,
-   "asks": [],
-   "bids": [],
-   "missing": [
-    "vol24",
-    "max24",
-    "held",
-    "bid"
+   "last": 9184,
+   "vol24": 119,
+   "chg24": 1,
+   "max24": 11500,
+   "min24": 9184,
+   "bid": 9223,
+   "ask": 11498,
+   "held": 10000,
+   "owner_qty": 11,
+   "owner_reserved": 11,
+   "asks": [
+    [
+     11498,
+     301
+    ],
+    [
+     11499,
+     295
+    ],
+    [
+     11500,
+     11
+    ],
+    [
+     12593,
+     13
+    ],
+    [
+     12594,
+     7
+    ]
+   ],
+   "bids": [
+    [
+     9223,
+     100
+    ],
+    [
+     9222,
+     122
+    ],
+    [
+     9182,
+     12
+    ],
+    [
+     9181,
+     1
+    ],
+    [
+     9177,
+     17
+    ],
+    [
+     9170,
+     5
+    ]
+   ],
+   "missing": [],
+   "owner_asks": [
+    [
+     11500,
+     11
+    ]
    ]
   },
   {
