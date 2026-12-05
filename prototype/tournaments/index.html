@@ -410,7 +410,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .lg-b > div{overflow:hidden;min-height:0}
 
 /* ---------- "action below" hint above the tab bar ---------- */
-.hint-dn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);z-index:9;width:160px;height:72px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
+.hint-dn{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 52px);z-index:9;width:160px;height:72px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
   transition:opacity .25s,transform .3s var(--ease);display:grid;place-items:end center;padding-bottom:18px}
 .hint-dn.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 .hint-dn::before{ /* the mound: same glass as the tab bar, melting into it */
@@ -437,12 +437,14 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .hint-glow.show{opacity:1}
 
 /* ---------- tab bar ---------- */
-.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:10;width:calc(100% - 32px);max-width:420px;height:64px;border-radius:32px;padding:0 8px;display:flex;align-items:center;justify-content:space-between}
-.tab{height:48px;min-width:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--text-2)}
-.tab svg{width:22px;height:22px}
-.tab .lb{display:none;font-size:13px;font-weight:700}
-.tab[aria-current="page"]{background:linear-gradient(180deg,var(--btn-a),var(--btn-b));color:var(--btn-ink);padding:0 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 3px 8px rgba(0,0,0,.25)}
-.tab[aria-current="page"] .lb{display:inline}
+/* tab bar: one solid bar pinned to the bottom edge, icon + label in every tab */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:10;width:100%;max-width:520px;height:calc(64px + env(safe-area-inset-bottom,0px));padding:0 6px env(safe-area-inset-bottom,0px);display:flex;align-items:stretch;justify-content:space-around;background:#12110D;border-top:1px solid var(--line-2);border-radius:0;box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+.tabbar.glass::after{display:none}
+.tab{position:relative;flex:1;min-width:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text-3)}
+.tab svg{width:24px;height:24px}
+.tab .lb{display:block;font-size:11px;font-weight:700;letter-spacing:.01em}
+.tab[aria-current="page"]{color:var(--accent-text)}
+.tab[aria-current="page"]::before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--accent);box-shadow:0 0 10px var(--glow)}
 
 /* ---------- catalog drawer ---------- */
 .scrim{position:fixed;inset:0;z-index:30;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .3s}
@@ -489,7 +491,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .rk .nm{flex:1;font-size:14px;font-weight:700}
 .rk > svg:last-child{width:16px;height:16px;color:var(--text-3)}
 
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 140px);transform:translate(-50%,12px);opacity:0;z-index:40;max-width:calc(100% - 48px);padding:12px 16px;border-radius:14px;font-size:13px;font-weight:600;line-height:1.35;transition:opacity .2s,transform .25s var(--ease);pointer-events:none}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);transform:translate(-50%,12px);opacity:0;z-index:40;max-width:calc(100% - 48px);padding:12px 16px;border-radius:14px;font-size:13px;font-weight:600;line-height:1.35;transition:opacity .2s,transform .25s var(--ease);pointer-events:none}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* ---------- guided tour ---------- */
@@ -794,6 +796,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .au-card .lg .tx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .au-card .lg .tx small{font-size:11.5px;color:var(--text-3)}
 .au-in>*+*{border-top:1px solid var(--line)}
+/* account switcher (long press on an avatar) */
+.ac-scrim{z-index:45}.ac-sheet{z-index:46;height:80vh}
+.ac-cap{margin:-4px 0 8px;text-align:center;font-size:12px;color:var(--text-3)}
+.ac-av,.sh-l button>.ac-av{flex:none;display:grid;flex-direction:row;place-items:center;width:34px;height:34px;border-radius:10px;font-size:13px;font-weight:800;color:#fff;background:hsl(var(--h) 45% 32%)}
+.ac-on{font-style:normal;font-size:11px;font-weight:800;color:var(--accent-ink);background:var(--accent);padding:2px 7px;border-radius:6px}
+.avatar{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* ================= global search ================= */
 .srch{position:fixed;inset:0;z-index:9;max-width:520px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 .sr-top{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 8px) var(--gutter) 6px 8px}
@@ -1214,6 +1222,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 <div class="tn-scrim" id="tnScrim"></div>
 <aside class="tn-sheet" id="tnSheet" aria-label="Выбор"></aside>
 <section class="srch" id="srch" hidden aria-label="Поиск"></section>
+<div class="tn-scrim ac-scrim" id="acScrim"></div>
+<aside class="tn-sheet ac-sheet" id="acSheet" aria-label="Аккаунт"></aside>
 
 <div class="hint-glow" id="hintGlow" aria-hidden="true"></div>
 <button class="hint-dn" id="hintDn" aria-label="Перейти к турниру, где нужно действие"></button>
@@ -1227,3 +1237,4 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 <script src="stocks.js"></script>
 <script src="tournament.js"></script>
 <script src="search.js"></script>
+<script src="account.js"></script>

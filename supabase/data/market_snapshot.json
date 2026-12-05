@@ -1,0 +1,1116 @@
+{
+ "snapshot": "2026-12-05 13:48",
+ "source": "order_book.txt + screenshots",
+ "clubs": [
+  {
+   "name": "Arsenal",
+   "uefa": 2,
+   "league": "epl",
+   "last": 13377,
+   "vol24": 79,
+   "chg24": 9,
+   "max24": 13419,
+   "min24": 13359,
+   "bid": 13377,
+   "ask": 13420,
+   "held": 24334,
+   "owner_qty": 269,
+   "owner_reserved": 107,
+   "asks": [
+    [
+     13420,
+     20
+    ],
+    [
+     13421,
+     21
+    ],
+    [
+     13422,
+     110
+    ]
+   ],
+   "bids": [
+    [
+     13377,
+     16
+    ],
+    [
+     13370,
+     19
+    ],
+    [
+     13367,
+     24
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Aston Villa",
+   "uefa": 12,
+   "league": "epl",
+   "last": 8876,
+   "vol24": 14,
+   "chg24": 300,
+   "max24": 8876,
+   "min24": 8576,
+   "bid": 8578,
+   "ask": 8876,
+   "held": 18581,
+   "owner_qty": 379,
+   "owner_reserved": 0,
+   "asks": [
+    [
+     8876,
+     410
+    ],
+    [
+     8877,
+     16
+    ],
+    [
+     8878,
+     1
+    ]
+   ],
+   "bids": [
+    [
+     8578,
+     87
+    ],
+    [
+     8577,
+     1
+    ],
+    [
+     8575,
+     24
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Atalanta",
+   "uefa": 22,
+   "league": "seriea",
+   "last": 7405,
+   "vol24": 8,
+   "chg24": 220,
+   "max24": 7405,
+   "min24": 7185,
+   "bid": 7187,
+   "ask": 7405,
+   "held": 15199,
+   "owner_qty": 270,
+   "owner_reserved": 65,
+   "asks": [
+    [
+     7405,
+     298
+    ],
+    [
+     7406,
+     6
+    ],
+    [
+     7419,
+     14
+    ]
+   ],
+   "bids": [
+    [
+     7187,
+     35
+    ],
+    [
+     7186,
+     1
+    ],
+    [
+     7184,
+     1
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Atletico Madrid",
+   "uefa": 11,
+   "league": "laliga",
+   "last": 13157,
+   "vol24": 23,
+   "chg24": 0,
+   "max24": 13157,
+   "min24": 12934,
+   "bid": 12934,
+   "ask": 13157,
+   "held": 12001,
+   "owner_qty": 129,
+   "owner_reserved": 53,
+   "asks": [],
+   "bids": [],
+   "missing": []
+  },
+  {
+   "name": "Barcelona",
+   "uefa": 6,
+   "league": "laliga",
+   "last": 13552,
+   "vol24": 192,
+   "chg24": 74,
+   "max24": 13555,
+   "min24": 13477,
+   "bid": 13499,
+   "ask": 13550,
+   "held": 24331,
+   "owner_qty": 17,
+   "owner_reserved": 2,
+   "asks": [
+    [
+     13550,
+     10
+    ],
+    [
+     13551,
+     11
+    ],
+    [
+     13552,
+     11
+    ]
+   ],
+   "bids": [
+    [
+     13499,
+     19
+    ],
+    [
+     13496,
+     24
+    ],
+    [
+     13488,
+     10
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Bayer Leverkusen",
+   "uefa": 10,
+   "league": "bundesliga",
+   "last": 11797,
+   "vol24": 16,
+   "chg24": 346,
+   "max24": 11797,
+   "min24": 11450,
+   "bid": 11451,
+   "ask": 11797,
+   "held": 13000,
+   "owner_qty": 270,
+   "owner_reserved": 235,
+   "asks": [
+    [
+     11797,
+     14
+    ],
+    [
+     11798,
+     1
+    ],
+    [
+     11799,
+     18
+    ]
+   ],
+   "bids": [
+    [
+     11451,
+     12
+    ],
+    [
+     11450,
+     146
+    ],
+    [
+     11449,
+     19
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Bayern Munich",
+   "uefa": 1,
+   "league": "bundesliga",
+   "last": 13497,
+   "vol24": 258,
+   "chg24": 101,
+   "max24": 13499,
+   "min24": 13380,
+   "bid": 13411,
+   "ask": 13495,
+   "held": 24502,
+   "owner_qty": 387,
+   "owner_reserved": 42,
+   "asks": [
+    [
+     13495,
+     95
+    ],
+    [
+     13496,
+     16
+    ],
+    [
+     13497,
+     19
+    ]
+   ],
+   "bids": [
+    [
+     13411,
+     11
+    ],
+    [
+     13391,
+     20
+    ],
+    [
+     13388,
+     108
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Borussia Dortmund",
+   "uefa": 9,
+   "league": "bundesliga",
+   "last": 13306,
+   "vol24": 32,
+   "chg24": 122,
+   "max24": 13306,
+   "min24": 13192,
+   "bid": 13194,
+   "ask": 13307,
+   "held": 17587,
+   "owner_qty": 210,
+   "owner_reserved": 65,
+   "asks": [
+    [
+     13307,
+     7
+    ],
+    [
+     13308,
+     8
+    ],
+    [
+     13309,
+     99
+    ]
+   ],
+   "bids": [
+    [
+     13194,
+     24
+    ],
+    [
+     13191,
+     1
+    ],
+    [
+     13186,
+     15
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Chelsea",
+   "uefa": 21,
+   "league": "epl",
+   "last": 7648,
+   "vol24": 15,
+   "chg24": 215,
+   "max24": 7648,
+   "min24": 7432,
+   "bid": 7433,
+   "ask": 7648,
+   "held": 24123,
+   "owner_qty": 193,
+   "owner_reserved": 0,
+   "asks": [
+    [
+     7648,
+     23
+    ],
+    [
+     7777,
+     77
+    ],
+    [
+     7800,
+     99
+    ]
+   ],
+   "bids": [
+    [
+     7433,
+     1
+    ],
+    [
+     7432,
+     18
+    ],
+    [
+     7400,
+     99
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Crystal Palace",
+   "uefa": 76,
+   "league": "epl",
+   "last": 5236,
+   "vol24": 22,
+   "chg24": -153,
+   "max24": 5389,
+   "min24": 5231,
+   "bid": 5245,
+   "ask": 5385,
+   "held": 21820,
+   "owner_qty": 509,
+   "owner_reserved": 16,
+   "asks": [
+    [
+     5385,
+     15
+    ],
+    [
+     5386,
+     13
+    ],
+    [
+     5387,
+     347
+    ]
+   ],
+   "bids": [
+    [
+     5245,
+     65
+    ],
+    [
+     5236,
+     1
+    ],
+    [
+     5231,
+     15
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "FC Porto",
+   "uefa": 15,
+   "league": "por",
+   "last": 10399,
+   "vol24": 25,
+   "chg24": -222,
+   "max24": 10624,
+   "min24": 10399,
+   "bid": 10399,
+   "ask": 10624,
+   "held": 10000,
+   "owner_qty": 211,
+   "owner_reserved": 172,
+   "asks": [
+    [
+     10624,
+     37
+    ],
+    [
+     10625,
+     18
+    ],
+    [
+     10626,
+     1
+    ]
+   ],
+   "bids": [
+    [
+     10399,
+     90
+    ],
+    [
+     10380,
+     20
+    ],
+    [
+     10370,
+     20
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Fiorentina",
+   "uefa": 20,
+   "league": "seriea",
+   "last": 6688,
+   "vol24": null,
+   "chg24": null,
+   "max24": null,
+   "min24": null,
+   "bid": 5918,
+   "ask": 6686,
+   "held": null,
+   "owner_qty": 254,
+   "owner_reserved": null,
+   "asks": [
+    [
+     6686,
+     16
+    ],
+    [
+     6687,
+     105
+    ]
+   ],
+   "bids": [
+    [
+     5918,
+     18
+    ],
+    [
+     5917,
+     100
+    ]
+   ],
+   "missing": [
+    "vol24",
+    "max24",
+    "held"
+   ]
+  },
+  {
+   "name": "Inter Milan",
+   "uefa": 5,
+   "league": "seriea",
+   "last": 13360,
+   "vol24": 77,
+   "chg24": 35,
+   "max24": 13378,
+   "min24": 13324,
+   "bid": 13359,
+   "ask": 13378,
+   "held": 24377,
+   "owner_qty": 464,
+   "owner_reserved": 104,
+   "asks": [
+    [
+     13378,
+     15
+    ],
+    [
+     13379,
+     17
+    ],
+    [
+     13380,
+     18
+    ]
+   ],
+   "bids": [
+    [
+     13359,
+     59
+    ],
+    [
+     13340,
+     20
+    ],
+    [
+     13330,
+     20
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Juventus",
+   "uefa": 29,
+   "league": "seriea",
+   "last": 7800,
+   "vol24": 20,
+   "chg24": 0,
+   "max24": 8010,
+   "min24": 7799,
+   "bid": 7799,
+   "ask": 8010,
+   "held": 24340,
+   "owner_qty": 382,
+   "owner_reserved": 138,
+   "asks": [
+    [
+     8010,
+     4
+    ],
+    [
+     8050,
+     10
+    ],
+    [
+     8054,
+     14
+    ]
+   ],
+   "bids": [
+    [
+     7799,
+     86
+    ],
+    [
+     7769,
+     9
+    ],
+    [
+     7757,
+     1
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Lazio",
+   "uefa": 45,
+   "league": "seriea",
+   "last": 13322,
+   "vol24": 120,
+   "chg24": 331,
+   "max24": 13322,
+   "min24": 12991,
+   "bid": 13149,
+   "ask": 13323,
+   "held": 15552,
+   "owner_qty": 295,
+   "owner_reserved": 127,
+   "asks": [
+    [
+     13323,
+     23
+    ],
+    [
+     13324,
+     14
+    ]
+   ],
+   "bids": [
+    [
+     13149,
+     49
+    ],
+    [
+     13135,
+     35
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Liverpool",
+   "uefa": 8,
+   "league": "epl",
+   "last": 13334,
+   "vol24": 17,
+   "chg24": -3,
+   "max24": 13337,
+   "min24": 13269,
+   "bid": 13277,
+   "ask": 13334,
+   "held": 24337,
+   "owner_qty": 433,
+   "owner_reserved": 150,
+   "asks": [
+    [
+     13334,
+     12
+    ],
+    [
+     13335,
+     11
+    ],
+    [
+     13336,
+     14
+    ]
+   ],
+   "bids": [
+    [
+     13277,
+     7
+    ],
+    [
+     13269,
+     64
+    ],
+    [
+     13250,
+     30
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Manchester City",
+   "uefa": 7,
+   "league": "epl",
+   "last": 13153,
+   "vol24": 8,
+   "chg24": 430,
+   "max24": 13153,
+   "min24": 12724,
+   "bid": 12723,
+   "ask": 13153,
+   "held": 24048,
+   "owner_qty": 407,
+   "owner_reserved": 0,
+   "asks": [
+    [
+     13153,
+     394
+    ],
+    [
+     13154,
+     13
+    ],
+    [
+     13155,
+     7
+    ]
+   ],
+   "bids": [
+    [
+     12723,
+     199
+    ],
+    [
+     12722,
+     22
+    ],
+    [
+     12677,
+     4
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Manchester United",
+   "uefa": 24,
+   "league": "epl",
+   "last": 6891,
+   "vol24": 422,
+   "chg24": 1,
+   "max24": 6891,
+   "min24": 6701,
+   "bid": 6702,
+   "ask": 6891,
+   "held": 24750,
+   "owner_qty": 229,
+   "owner_reserved": 0,
+   "asks": [
+    [
+     6891,
+     117
+    ],
+    [
+     6892,
+     10
+    ],
+    [
+     6893,
+     38
+    ]
+   ],
+   "bids": [
+    [
+     6702,
+     2
+    ],
+    [
+     6700,
+     20
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Milan",
+   "uefa": 27,
+   "league": "seriea",
+   "last": 11736,
+   "vol24": 12,
+   "chg24": 625,
+   "max24": 11736,
+   "min24": 11112,
+   "bid": 11112,
+   "ask": 11736,
+   "held": 21851,
+   "owner_qty": 430,
+   "owner_reserved": 65,
+   "asks": [],
+   "bids": [],
+   "missing": []
+  },
+  {
+   "name": "Napoli",
+   "uefa": 26,
+   "league": "seriea",
+   "last": 7239,
+   "vol24": 45,
+   "chg24": -250,
+   "max24": 7489,
+   "min24": 7238,
+   "bid": 7238,
+   "ask": 7488,
+   "held": 21296,
+   "owner_qty": 307,
+   "owner_reserved": 20,
+   "asks": [
+    [
+     7488,
+     5
+    ],
+    [
+     7489,
+     11
+    ],
+    [
+     7490,
+     9
+    ]
+   ],
+   "bids": [
+    [
+     7238,
+     2
+    ],
+    [
+     7237,
+     24
+    ],
+    [
+     7234,
+     2
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Newcastle United",
+   "uefa": 71,
+   "league": "epl",
+   "last": 7497,
+   "vol24": null,
+   "chg24": null,
+   "max24": null,
+   "min24": null,
+   "bid": null,
+   "ask": null,
+   "held": null,
+   "owner_qty": 439,
+   "owner_reserved": null,
+   "asks": [],
+   "bids": [],
+   "missing": [
+    "vol24",
+    "max24",
+    "held",
+    "bid"
+   ]
+  },
+  {
+   "name": "Paris Saint-Germain",
+   "uefa": 4,
+   "league": "ligue1",
+   "last": 13439,
+   "vol24": 88,
+   "chg24": -4,
+   "max24": 13444,
+   "min24": 13380,
+   "bid": 13390,
+   "ask": 13438,
+   "held": 24222,
+   "owner_qty": 324,
+   "owner_reserved": 149,
+   "asks": [
+    [
+     13438,
+     18
+    ],
+    [
+     13439,
+     15
+    ],
+    [
+     13440,
+     19
+    ]
+   ],
+   "bids": [
+    [
+     13390,
+     20
+    ],
+    [
+     13381,
+     3
+    ],
+    [
+     13380,
+     18
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Real Madrid",
+   "uefa": 3,
+   "league": "laliga",
+   "last": 13403,
+   "vol24": 834,
+   "chg24": 5,
+   "max24": 13403,
+   "min24": 13280,
+   "bid": 13389,
+   "ask": 13404,
+   "held": 21556,
+   "owner_qty": 399,
+   "owner_reserved": 256,
+   "asks": [
+    [
+     13404,
+     9
+    ],
+    [
+     13405,
+     7
+    ],
+    [
+     13406,
+     6
+    ]
+   ],
+   "bids": [
+    [
+     13389,
+     89
+    ],
+    [
+     13370,
+     20
+    ],
+    [
+     13366,
+     2
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Roma",
+   "uefa": 13,
+   "league": "seriea",
+   "last": 13133,
+   "vol24": 28,
+   "chg24": 7,
+   "max24": 13297,
+   "min24": 13126,
+   "bid": 13142,
+   "ask": 13295,
+   "held": 19961,
+   "owner_qty": 336,
+   "owner_reserved": 49,
+   "asks": [
+    [
+     13295,
+     15
+    ],
+    [
+     13296,
+     11
+    ],
+    [
+     13297,
+     10
+    ]
+   ],
+   "bids": [
+    [
+     13142,
+     12
+    ],
+    [
+     13133,
+     19
+    ],
+    [
+     13126,
+     26
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "S.L. Benfica",
+   "uefa": 17,
+   "league": "por",
+   "last": 8177,
+   "vol24": 7,
+   "chg24": 176,
+   "max24": 8177,
+   "min24": 8004,
+   "bid": 8004,
+   "ask": 8177,
+   "held": 10000,
+   "owner_qty": 280,
+   "owner_reserved": 0,
+   "asks": [
+    [
+     8177,
+     16
+    ],
+    [
+     8178,
+     9
+    ],
+    [
+     8220,
+     10
+    ]
+   ],
+   "bids": [
+    [
+     8004,
+     33
+    ],
+    [
+     8003,
+     15
+    ],
+    [
+     8002,
+     1
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Sporting CP",
+   "uefa": 14,
+   "league": "por",
+   "last": 9183,
+   "vol24": null,
+   "chg24": null,
+   "max24": null,
+   "min24": null,
+   "bid": null,
+   "ask": null,
+   "held": null,
+   "owner_qty": 15,
+   "owner_reserved": null,
+   "asks": [],
+   "bids": [],
+   "missing": [
+    "vol24",
+    "max24",
+    "held",
+    "bid"
+   ]
+  },
+  {
+   "name": "Tottenham Hotspur",
+   "uefa": 19,
+   "league": "epl",
+   "last": 8042,
+   "vol24": 20,
+   "chg24": -1841,
+   "max24": 9883,
+   "min24": 8041,
+   "bid": 8042,
+   "ask": 9882,
+   "held": 20995,
+   "owner_qty": 230,
+   "owner_reserved": 130,
+   "asks": [
+    [
+     9882,
+     386
+    ],
+    [
+     9883,
+     10
+    ]
+   ],
+   "bids": [
+    [
+     8042,
+     99
+    ],
+    [
+     8041,
+     390
+    ]
+   ],
+   "missing": []
+  },
+  {
+   "name": "Villarreal",
+   "uefa": 49,
+   "league": "laliga",
+   "last": 7611,
+   "vol24": 23,
+   "chg24": 0,
+   "max24": 7611,
+   "min24": 7470,
+   "bid": 7473,
+   "ask": 7611,
+   "held": 25011,
+   "owner_qty": 495,
+   "owner_reserved": 8,
+   "asks": [
+    [
+     7611,
+     185
+    ],
+    [
+     7612,
+     61
+    ]
+   ],
+   "bids": [
+    [
+     7473,
+     1
+    ],
+    [
+     7472,
+     1
+    ],
+    [
+     7471,
+     9
+    ]
+   ],
+   "missing": []
+  }
+ ]
+}
