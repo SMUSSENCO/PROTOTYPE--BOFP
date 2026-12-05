@@ -1,6 +1,10 @@
-# Market database (Supabase project «BOFP V3», organization «BOFP Version 3»)
+# Market database
 
-A separate project from the game database. Nothing here touches «SMUSSENCO's Project».
+Supabase project **«bulaosman-arch's Project»** (`amlgbsztwdfilmcrqsoz`, organization «акция», eu-central-1).
+API: `https://amlgbsztwdfilmcrqsoz.supabase.co`. This is the market only — never the game database
+(«SMUSSENCO's Project», `nfdtyubdnksqeoxkkysk`).
+
+Applied 2026-12-05: both migrations, the seed (all 28 headers checked against the screenshots), 31 sign-ins.
 
 - `migrations/20261205000001_market.sql` — schema, matching engine, read views, access rules.
 - `data/market_snapshot.json` — 28 stocks from the 2026-12-05 13:48 snapshot (book levels, header values).
@@ -8,7 +12,7 @@ A separate project from the game database. Nothing here touches «SMUSSENCO's Pr
 - `seed/build-auth.cjs` → `seed/seed-auth.local.sql` — e-mail sign-in for `owner` and `test-1 … test-30`
   (`<login>@bofp.test`). The password comes from `SEED_PASSWORD` and the output is git-ignored.
 
-Order of application: migration → `seed.sql` → `seed-auth.local.sql`.
+Order of application: migrations → `seed.sql` → `seed-auth.local.sql`.
 
 Rules built in: price step 1 coin, whole shares, money in hundredths of a coin; buy/sell, market/limit;
 limit orders rest until cancelled; best price first, then the oldest order; trades at the resting order's price;

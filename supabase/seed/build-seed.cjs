@@ -48,7 +48,7 @@ const holders = NAMED.map(([n], i) => acc(`holder-${i + 1}`, n, 'holder'));
 const used = new Set(NAMED.map(x => x[0]));
 while (holders.length < 120) {
   const f = rnd() < 0.25, last = pick(LN);
-  const n = rnd() < 0.12 ? pick(LAT) : `${pick(f ? FF : FM)} ${f && /(ов|ев|ин)$/.test(last) ? last + 'а' : last}`;
+  const n = rnd() < 0.12 ? pick(LAT) : `${pick(f ? FF : FM)} ${f && /(ов|ев|ин|ын)$/.test(last) ? last + 'а' : last}`;
   if (used.has(n)) continue;
   used.add(n);
   holders.push(acc(`holder-${holders.length + 1}`, n, 'holder'));
@@ -155,13 +155,14 @@ for (const c of clubs) {
   /* history: 30 days before the 24 h window end at the price of 24 h ago; the window reproduces high, low, volume and the last price */
   const p0 = last - chg;
   const sellers = [...hrow.keys()], buyers = holders;
-  const T = (ms, price, qty) => trades.push({ c, price, qty, at: ms, buyer: pick(buyers), seller: pick(sellers) });
+  const T = (ms, price, qty, hist) => trades.push({ c, price, qty, at: ms, buyer: pick(buyers), seller: pick(sellers), hist });
   let price = Math.round(p0 * (0.82 + rnd() * 0.3));
+  c.histStart = price; c.p0 = p0;
   for (let d = 30; d >= 2; d--) {
     const n = ri(2, 7);
     for (let j = 0; j < n; j++) {
       price = Math.max(1, Math.round(price * (1 + (rnd() - 0.5) * 0.03) + (p0 - price) * (1 - d / 31) * 0.08));
-      T(d * 864e5 + ri(0, 86e6), price, ri(1, 30));
+      T(d * 864e5 + ri(0, 86e6), price, ri(1, 30), true);
     }
   }
   T(864e5 + ri(6e5, 3e6), p0, ri(1, 10)); // the price 24 h ago
@@ -189,17 +190,58 @@ L.push(`insert into public.clubs (id, name, league, uefa_rank) values\n${clubs.m
 L.push(`select setval('public.clubs_id_seq', ${clubs.length});`);
 L.push(`insert into public.instruments (id, exclusion_warning) values ${clubs.map(c => `(${c.id}, ${WARN.has(c.name)})`).join(', ')};`);
 L.push(`insert into public.market_config (key, value, note) values ('fee_rate', '0.005', 'Комиссия 0,5% с покупателя и с продавца, уходит на счёт КУБЫШКА'), ('price_step', '1', 'Шаг цены, коины'), ('money_unit', '100', 'Деньги хранятся в сотых коина'), ('mm_target_pct', '2', 'Маркетмейкер держит около 2% акций каждого клуба'), ('mm_min_shares', '50', 'Маркетмейкер не опускается ниже 50 акций'), ('exclusion_rule', '"no_eurocups"', 'Плашка «Акции могут быть исключены»: акции исчезнут, если клуб не попадёт в еврокубки');`);
-L.push(`insert into public.accounts (id, login, display_name, kind) values\n${accounts.map(a => `(${q(a.id)}, ${q(a.login)}, ${q(a.name)}, ${q(a.kind)})`).join(',\n')};`);
-L.push(`insert into public.wallets (account_id, available, locked) values\n${accounts.map(a => `(${q(a.id)}, ${wallet.get(a.id).av}, ${wallet.get(a.id).lk})`).join(',\n')};`);
-L.push(`insert into public.holdings (account_id, instrument_id, qty, reserved, avg_cost) values\n${holdings.map(h => `(${q(h.a.id)}, ${h.inst}, ${h.qty}, ${h.reserved}, ${h.avg})`).join(',\n')};`);
-const ts = ms => `now() - interval '${Math.round(ms / 1000)} seconds'`;
-L.push(`insert into public.orders (id, account_id, instrument_id, side, type, price, qty, locked, created_at) values\n${orders.map(o => `(${o.id}, ${q(o.a.id)}, ${o.c.id}, ${q(o.side)}, 'limit', ${o.price}, ${o.qty}, ${o.locked || 0}, ${ts(ri(6e4, 3 * 864e5))})`).join(',\n')};`);
+// accounts are numbered; rows refer to the number. Lists travel as compact strings, parsed in SQL (keeps the file small).
+const N = new Map(accounts.map((a, i) => [a.id, i + 1]));
+const n = a => N.get(a.id);
+L.push(`insert into public.accounts (login, display_name, kind) values\n${accounts.map(a => `(${q(a.login)}, ${q(a.name)}, ${q(a.kind)})`).join(',\n')};`);
+L.push(`create table public._seed_id as select row_number() over (order by a.created_at, a.ctid)::int as n, a.id, a.login, a.kind from public.accounts a;`);
+const rows = (list, f) => q(list.map(f).join(';'));
+const parse = (str, cols) => `(select ${cols.map((c, k) => `split_part(x, ',', ${k + 1})${c[1]} as ${c[0]}`).join(', ')} from string_to_table(${str}, ';') x)`;
+L.push(`insert into public.holdings (account_id, instrument_id, qty, reserved, avg_cost)
+select i.id, v.inst, v.qty, v.res, v.avg * 100 from ${parse(rows(holdings, h => `${n(h.a)},${h.inst},${h.qty},${h.reserved},${h.avg / COIN}`), [['a', '::int'], ['inst', '::int'], ['qty', '::int'], ['res', '::int'], ['avg', '::bigint']])} v
+join public._seed_id i on i.n = v.a;`);
+L.push(`insert into public.orders (id, account_id, instrument_id, side, type, price, qty, locked, created_at)
+select v.id, i.id, v.inst, case v.side when 'b' then 'buy' else 'sell' end, 'limit', v.price, v.qty,
+  case v.side when 'b' then v.price::bigint * v.qty * 100 + ceil(v.price::numeric * v.qty / 2)::bigint else 0 end, now() - make_interval(secs => v.sec)
+from ${parse(rows(orders, o => `${o.id},${n(o.a)},${o.c.id},${o.side[0]},${o.price},${o.qty},${Math.round(ri(6e4, 3 * 864e5) / 1000)}`), [['id', '::bigint'], ['a', '::int'], ['inst', '::int'], ['side', ''], ['price', '::int'], ['qty', '::int'], ['sec', '::int']])} v
+join public._seed_id i on i.n = v.a;`);
 L.push(`select setval('public.orders_id_seq', ${orders.length});`);
 L.push(`insert into public.order_events (order_id, kind, qty, price, created_at) select id, 'placed', qty, price, created_at from public.orders;`);
-L.push(`insert into public.ledger (account_id, delta_available, delta_locked, reason, order_id, comment) values\n${ledger.map(l => `(${q(l.a.id)}, ${l.av}, ${l.lk}, ${q(l.reason)}, ${l.ref || 'null'}, ${q(l.comment)})`).join(',\n')};`);
-for (let i = 0; i < trades.length; i += 2000) {
-  L.push(`insert into public.trades (instrument_id, price, qty, buyer_id, seller_id, is_seed, created_at) values\n${trades.slice(i, i + 2000).map(t => `(${t.c.id}, ${t.price}, ${t.qty}, ${q(t.buyer.id)}, ${q(t.seller.id)}, true, ${ts(t.at)})`).join(',\n')};`);
-}
+// starting balances and order locks: journal first, wallets are its sums
+L.push(`insert into public.ledger (account_id, delta_available, reason, comment)
+select id, case kind when 'market_maker' then 100000000000 when 'holder' then 2000000000 when 'treasury' then 0 else 5000000000 end, 'credit',
+  case kind when 'market_maker' then 'Стартовый баланс маркетмейкера: 1 000 000 000 коинов' when 'holder' then 'Стартовый баланс держателя: 20 000 000 коинов' else 'Стартовый баланс: 50 000 000 коинов' end
+from public._seed_id where kind <> 'treasury';
+insert into public.ledger (account_id, delta_available, delta_locked, reason, order_id, comment)
+select account_id, -locked, locked, 'order_lock', id, 'Заявка на покупку (стартовый стакан)' from public.orders where side = 'buy';
+insert into public.wallets (account_id, available, locked)
+select a.id, coalesce(sum(l.delta_available), 0), coalesce(sum(l.delta_locked), 0) from public.accounts a left join public.ledger l on l.account_id = a.id group by a.id;`);
+// last 24 h exactly as on the screenshots
+const win = trades.filter(t => !t.hist);
+L.push(`insert into public.trades (instrument_id, price, qty, buyer_id, seller_id, is_seed, created_at)
+select v.inst, v.price, v.qty, b.id, s.id, true, now() - make_interval(secs => v.sec)
+from ${parse(rows(win, t => `${t.c.id},${t.price},${t.qty},${n(t.buyer)},${n(t.seller)},${Math.round(t.at / 1000)}`), [['inst', '::int'], ['price', '::int'], ['qty', '::int'], ['bu', '::int'], ['se', '::int'], ['sec', '::int']])} v
+join public._seed_id b on b.n = v.bu join public._seed_id s on s.n = v.se;`);
+// 30 days of history before that: a random walk from the start price toward the price of 24 h ago (deterministic)
+L.push(`do $$
+declare r record; d int; j int; k int; p numeric; h uuid[]; nh int;
+begin
+  perform setseed(0.2026);
+  select array_agg(id order by n) into h from public._seed_id where kind = 'holder'; nh := array_length(h, 1);
+  for r in select * from ${parse(q(clubs.map(c => `${c.id},${c.histStart},${c.p0}`).join(';')), [['inst', '::int'], ['p_start', '::numeric'], ['p0', '::numeric']])} v loop
+    p := r.p_start;
+    for d in reverse 30..2 loop
+      k := 2 + floor(random() * 6)::int;
+      for j in 1..k loop
+        p := greatest(1, round(p * (1 + (random() - 0.5) * 0.03) + (r.p0 - p) * (1 - d / 31.0) * 0.08));
+        insert into public.trades (instrument_id, price, qty, buyer_id, seller_id, is_seed, created_at)
+        values (r.inst, p::int, 1 + floor(random() * 30)::int, h[1 + floor(random() * nh)::int], h[1 + floor(random() * nh)::int], true,
+          now() - make_interval(days => d) - make_interval(secs => floor(random() * 86000)::int));
+      end loop;
+    end loop;
+  end loop;
+end $$;`);
+L.push('drop table public._seed_id;');
 L.push('commit;');
 fs.writeFileSync(path.join(__dirname, 'seed.sql'), L.join('\n\n') + '\n');
 // expected header values, to compare with the quotes view after seeding

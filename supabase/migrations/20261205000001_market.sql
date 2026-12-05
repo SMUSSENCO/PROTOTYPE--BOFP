@@ -2,7 +2,7 @@
 -- Money is stored in hundredths of a coin (bigint), prices in whole coins (the price step is 1 coin), shares are whole.
 -- Every change of money or shares goes through the functions below; clients only read their own rows.
 
-create extension if not exists pgcrypto;
+create extension if not exists pgcrypto with schema extensions;
 
 /* ---------- reference data ---------- */
 create table public.leagues (

@@ -11,9 +11,9 @@ const L = ['begin;'];
 for (const l of logins) {
   const email = `${l}@bofp.test`;
   L.push(`with u as (
-  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_token_new, recovery_token)
-  values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', ${q(email)}, crypt(${q(pw)}, gen_salt('bf')), now(),
-    '{"provider":"email","providers":["email"]}', ${q(JSON.stringify({ login: l }))}, now(), now(), '', '', '', '')
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, email_change, email_change_token_new, recovery_token, email_change_token_current, phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', gen_random_uuid(), 'authenticated', 'authenticated', ${q(email)}, extensions.crypt(${q(pw)}, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}', ${q(JSON.stringify({ login: l }))}, now(), now(), '', '', '', '', '', '', '', '')
   returning id
 ), i as (
   insert into auth.identities (id, user_id, provider, provider_id, identity_data, last_sign_in_at, created_at, updated_at)
