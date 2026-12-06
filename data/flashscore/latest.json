@@ -1,0 +1,1459 @@
+{
+ "fetched_at": "2026-12-06T19:15:16.401Z",
+ "leagues": {
+  "epl": [
+   [
+    1,
+    "Arsenal",
+    14,
+    31
+   ],
+   [
+    2,
+    "Manchester City",
+    14,
+    27
+   ],
+   [
+    3,
+    "Liverpool",
+    14,
+    25
+   ],
+   [
+    4,
+    "Brighton",
+    14,
+    24
+   ],
+   [
+    5,
+    "Leeds",
+    14,
+    23
+   ],
+   [
+    6,
+    "Brentford",
+    14,
+    22
+   ],
+   [
+    7,
+    "Chelsea",
+    14,
+    22
+   ],
+   [
+    8,
+    "Bournemouth",
+    14,
+    22
+   ],
+   [
+    9,
+    "Hull",
+    14,
+    21
+   ],
+   [
+    10,
+    "Tottenham",
+    14,
+    20
+   ],
+   [
+    11,
+    "Aston Villa",
+    14,
+    19
+   ],
+   [
+    12,
+    "Newcastle",
+    14,
+    19
+   ],
+   [
+    13,
+    "Everton",
+    14,
+    18
+   ],
+   [
+    14,
+    "Coventry",
+    14,
+    15
+   ],
+   [
+    15,
+    "Nottingham",
+    14,
+    14
+   ],
+   [
+    16,
+    "Fulham",
+    14,
+    13
+   ],
+   [
+    17,
+    "Ipswich",
+    14,
+    12
+   ],
+   [
+    18,
+    "Sunderland",
+    14,
+    12
+   ],
+   [
+    19,
+    "Manchester Utd",
+    14,
+    11
+   ],
+   [
+    20,
+    "Crystal Palace",
+    14,
+    8
+   ]
+  ],
+  "bundesliga": [
+   [
+    1,
+    "Dortmund",
+    12,
+    27
+   ],
+   [
+    2,
+    "Bayern Munich",
+    12,
+    26
+   ],
+   [
+    3,
+    "Bayer Leverkusen",
+    12,
+    25
+   ],
+   [
+    4,
+    "Freiburg",
+    12,
+    24
+   ],
+   [
+    5,
+    "RB Leipzig",
+    12,
+    22
+   ],
+   [
+    6,
+    "Werder Bremen",
+    12,
+    19
+   ],
+   [
+    7,
+    "Eintracht Frankfurt",
+    12,
+    19
+   ],
+   [
+    8,
+    "Augsburg",
+    12,
+    18
+   ],
+   [
+    9,
+    "Mainz",
+    12,
+    16
+   ],
+   [
+    10,
+    "Elversberg",
+    12,
+    16
+   ],
+   [
+    11,
+    "Hamburger SV",
+    12,
+    16
+   ],
+   [
+    12,
+    "Stuttgart",
+    12,
+    14
+   ],
+   [
+    13,
+    "FC Koln",
+    12,
+    13
+   ],
+   [
+    14,
+    "Paderborn",
+    12,
+    13
+   ],
+   [
+    15,
+    "Hoffenheim",
+    12,
+    13
+   ],
+   [
+    16,
+    "Schalke",
+    12,
+    7
+   ],
+   [
+    17,
+    "Union Berlin",
+    12,
+    7
+   ],
+   [
+    18,
+    "B. Monchengladbach",
+    12,
+    5
+   ]
+  ],
+  "laliga": [
+   [
+    1,
+    "Barcelona",
+    16,
+    45
+   ],
+   [
+    2,
+    "Real Madrid",
+    16,
+    37
+   ],
+   [
+    3,
+    "Atl. Madrid",
+    15,
+    34
+   ],
+   [
+    4,
+    "Betis",
+    14,
+    27
+   ],
+   [
+    5,
+    "Sevilla",
+    14,
+    22
+   ],
+   [
+    6,
+    "Real Sociedad",
+    16,
+    22
+   ],
+   [
+    7,
+    "Villarreal",
+    15,
+    21
+   ],
+   [
+    8,
+    "Ath Bilbao",
+    14,
+    20
+   ],
+   [
+    9,
+    "Alaves",
+    15,
+    20
+   ],
+   [
+    10,
+    "Racing Santander",
+    15,
+    20
+   ],
+   [
+    11,
+    "Osasuna",
+    15,
+    19
+   ],
+   [
+    12,
+    "Dep. A Coruna",
+    15,
+    18
+   ],
+   [
+    13,
+    "Rayo Vallecano",
+    14,
+    18
+   ],
+   [
+    14,
+    "Espanyol",
+    15,
+    17
+   ],
+   [
+    15,
+    "Valencia",
+    15,
+    16
+   ],
+   [
+    16,
+    "Celta Vigo",
+    15,
+    13
+   ],
+   [
+    17,
+    "Getafe",
+    15,
+    13
+   ],
+   [
+    18,
+    "Levante",
+    15,
+    12
+   ],
+   [
+    19,
+    "Elche",
+    15,
+    11
+   ],
+   [
+    20,
+    "Malaga",
+    14,
+    5
+   ]
+  ],
+  "seriea": [
+   [
+    1,
+    "Lazio",
+    14,
+    36
+   ],
+   [
+    2,
+    "AS Roma",
+    14,
+    33
+   ],
+   [
+    3,
+    "Inter",
+    14,
+    33
+   ],
+   [
+    4,
+    "AC Milan",
+    13,
+    30
+   ],
+   [
+    5,
+    "Como",
+    14,
+    29
+   ],
+   [
+    6,
+    "Frosinone",
+    14,
+    24
+   ],
+   [
+    7,
+    "Juventus",
+    14,
+    24
+   ],
+   [
+    8,
+    "Bologna",
+    14,
+    22
+   ],
+   [
+    9,
+    "Napoli",
+    14,
+    19
+   ],
+   [
+    10,
+    "Atalanta",
+    14,
+    19
+   ],
+   [
+    11,
+    "Genoa",
+    14,
+    17
+   ],
+   [
+    12,
+    "Cagliari",
+    13,
+    16
+   ],
+   [
+    13,
+    "Torino",
+    14,
+    15
+   ],
+   [
+    14,
+    "Monza",
+    14,
+    13
+   ],
+   [
+    15,
+    "Lecce",
+    14,
+    13
+   ],
+   [
+    16,
+    "Fiorentina",
+    13,
+    9
+   ],
+   [
+    17,
+    "Sassuolo",
+    13,
+    9
+   ],
+   [
+    18,
+    "Udinese",
+    14,
+    9
+   ],
+   [
+    19,
+    "Parma",
+    13,
+    8
+   ],
+   [
+    20,
+    "Venezia",
+    13,
+    7
+   ]
+  ],
+  "ligue1": [
+   [
+    1,
+    "PSG",
+    13,
+    32
+   ],
+   [
+    2,
+    "Paris FC",
+    13,
+    24
+   ],
+   [
+    3,
+    "Lyon",
+    13,
+    23
+   ],
+   [
+    4,
+    "Monaco",
+    13,
+    23
+   ],
+   [
+    5,
+    "Lille",
+    13,
+    22
+   ],
+   [
+    6,
+    "Marseille",
+    12,
+    21
+   ],
+   [
+    7,
+    "Brest",
+    13,
+    21
+   ],
+   [
+    8,
+    "Nice",
+    12,
+    20
+   ],
+   [
+    9,
+    "Rennes",
+    13,
+    20
+   ],
+   [
+    10,
+    "Lorient",
+    13,
+    19
+   ],
+   [
+    11,
+    "Lens",
+    13,
+    17
+   ],
+   [
+    12,
+    "Toulouse",
+    13,
+    17
+   ],
+   [
+    13,
+    "Le Mans",
+    13,
+    15
+   ],
+   [
+    14,
+    "Strasbourg",
+    13,
+    13
+   ],
+   [
+    15,
+    "Auxerre",
+    13,
+    12
+   ],
+   [
+    16,
+    "Troyes",
+    13,
+    11
+   ],
+   [
+    17,
+    "Angers",
+    13,
+    8
+   ],
+   [
+    18,
+    "Le Havre",
+    13,
+    5
+   ]
+  ],
+  "por": [
+   [
+    1,
+    "FC Porto",
+    13,
+    37
+   ],
+   [
+    2,
+    "Benfica",
+    13,
+    34
+   ],
+   [
+    3,
+    "Sporting CP",
+    13,
+    27
+   ],
+   [
+    4,
+    "Santa Clara",
+    13,
+    25
+   ],
+   [
+    5,
+    "Gil Vicente",
+    13,
+    21
+   ],
+   [
+    6,
+    "Arouca",
+    13,
+    21
+   ],
+   [
+    7,
+    "Braga",
+    13,
+    21
+   ],
+   [
+    8,
+    "Academico Viseu",
+    12,
+    20
+   ],
+   [
+    9,
+    "Alverca",
+    12,
+    15
+   ],
+   [
+    10,
+    "Estrela",
+    13,
+    14
+   ],
+   [
+    11,
+    "Moreirense",
+    12,
+    14
+   ],
+   [
+    12,
+    "Famalicao",
+    12,
+    13
+   ],
+   [
+    13,
+    "Nacional",
+    13,
+    13
+   ],
+   [
+    14,
+    "Vitoria Guimaraes",
+    13,
+    11
+   ],
+   [
+    15,
+    "Casa Pia",
+    13,
+    10
+   ],
+   [
+    16,
+    "Rio Ave",
+    13,
+    9
+   ],
+   [
+    17,
+    "Maritimo",
+    12,
+    8
+   ],
+   [
+    18,
+    "Estoril",
+    12,
+    3
+   ]
+  ]
+ },
+ "eurocups": [
+  {
+   "team": "Real Madrid",
+   "comp": "ucl",
+   "pos": 1,
+   "played": 5,
+   "points": 15
+  },
+  {
+   "team": "PSG",
+   "comp": "ucl",
+   "pos": 2,
+   "played": 5,
+   "points": 13
+  },
+  {
+   "team": "Como",
+   "comp": "ucl",
+   "pos": 3,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Barcelona",
+   "comp": "ucl",
+   "pos": 4,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Liverpool",
+   "comp": "ucl",
+   "pos": 5,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Betis",
+   "comp": "ucl",
+   "pos": 6,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Arsenal",
+   "comp": "ucl",
+   "pos": 7,
+   "played": 5,
+   "points": 11
+  },
+  {
+   "team": "Manchester City",
+   "comp": "ucl",
+   "pos": 8,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "Sporting CP",
+   "comp": "ucl",
+   "pos": 9,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "Dortmund",
+   "comp": "ucl",
+   "pos": 10,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "Aston Villa",
+   "comp": "ucl",
+   "pos": 11,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Inter",
+   "comp": "ucl",
+   "pos": 12,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Club Brugge KV",
+   "comp": "ucl",
+   "pos": 13,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Galatasaray",
+   "comp": "ucl",
+   "pos": 14,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Bayern Munich",
+   "comp": "ucl",
+   "pos": 15,
+   "played": 5,
+   "points": 8
+  },
+  {
+   "team": "Fenerbahce",
+   "comp": "ucl",
+   "pos": 16,
+   "played": 5,
+   "points": 8
+  },
+  {
+   "team": "Stuttgart",
+   "comp": "ucl",
+   "pos": 17,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Atl. Madrid",
+   "comp": "ucl",
+   "pos": 18,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Manchester Utd",
+   "comp": "ucl",
+   "pos": 19,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Bodo/Glimt",
+   "comp": "ucl",
+   "pos": 20,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "LASK",
+   "comp": "ucl",
+   "pos": 21,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "FC Porto",
+   "comp": "ucl",
+   "pos": 22,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "RB Leipzig",
+   "comp": "ucl",
+   "pos": 23,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Villarreal",
+   "comp": "ucl",
+   "pos": 24,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "AS Roma",
+   "comp": "ucl",
+   "pos": 25,
+   "played": 5,
+   "points": 5
+  },
+  {
+   "team": "Shakhtar Donetsk",
+   "comp": "ucl",
+   "pos": 26,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Viking",
+   "comp": "ucl",
+   "pos": 27,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Napoli",
+   "comp": "ucl",
+   "pos": 28,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Lille",
+   "comp": "ucl",
+   "pos": 29,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "PSV",
+   "comp": "ucl",
+   "pos": 30,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "AEK Athens",
+   "comp": "ucl",
+   "pos": 31,
+   "played": 5,
+   "points": 3
+  },
+  {
+   "team": "Feyenoord",
+   "comp": "ucl",
+   "pos": 32,
+   "played": 5,
+   "points": 3
+  },
+  {
+   "team": "Sabah FC",
+   "comp": "ucl",
+   "pos": 33,
+   "played": 5,
+   "points": 3
+  },
+  {
+   "team": "Lens",
+   "comp": "ucl",
+   "pos": 34,
+   "played": 5,
+   "points": 3
+  },
+  {
+   "team": "Slavia Prague",
+   "comp": "ucl",
+   "pos": 35,
+   "played": 5,
+   "points": 1
+  },
+  {
+   "team": "Slovan Bratislava",
+   "comp": "ucl",
+   "pos": 36,
+   "played": 5,
+   "points": 0
+  },
+  {
+   "team": "Bournemouth",
+   "comp": "uel",
+   "pos": 1,
+   "played": 5,
+   "points": 15
+  },
+  {
+   "team": "Juventus",
+   "comp": "uel",
+   "pos": 2,
+   "played": 5,
+   "points": 13
+  },
+  {
+   "team": "Ferencvaros",
+   "comp": "uel",
+   "pos": 3,
+   "played": 5,
+   "points": 13
+  },
+  {
+   "team": "Bayer Leverkusen",
+   "comp": "uel",
+   "pos": 4,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Benfica",
+   "comp": "uel",
+   "pos": 5,
+   "played": 5,
+   "points": 12
+  },
+  {
+   "team": "Royale Union SG",
+   "comp": "uel",
+   "pos": 6,
+   "played": 5,
+   "points": 11
+  },
+  {
+   "team": "Besiktas",
+   "comp": "uel",
+   "pos": 7,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "Nijmegen",
+   "comp": "uel",
+   "pos": 8,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "Olympiacos Piraeus",
+   "comp": "uel",
+   "pos": 9,
+   "played": 5,
+   "points": 10
+  },
+  {
+   "team": "AZ Alkmaar",
+   "comp": "uel",
+   "pos": 10,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Anderlecht",
+   "comp": "uel",
+   "pos": 11,
+   "played": 5,
+   "points": 9
+  },
+  {
+   "team": "Crystal Palace",
+   "comp": "uel",
+   "pos": 12,
+   "played": 5,
+   "points": 8
+  },
+  {
+   "team": "Sunderland",
+   "comp": "uel",
+   "pos": 13,
+   "played": 5,
+   "points": 8
+  },
+  {
+   "team": "Lyon",
+   "comp": "uel",
+   "pos": 14,
+   "played": 5,
+   "points": 8
+  },
+  {
+   "team": "Hoffenheim",
+   "comp": "uel",
+   "pos": 15,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Levski Sofia",
+   "comp": "uel",
+   "pos": 16,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Din. Zagreb",
+   "comp": "uel",
+   "pos": 17,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Salzburg",
+   "comp": "uel",
+   "pos": 18,
+   "played": 5,
+   "points": 7
+  },
+  {
+   "team": "Plzen",
+   "comp": "uel",
+   "pos": 19,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "AC Milan",
+   "comp": "uel",
+   "pos": 20,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "OFI Crete",
+   "comp": "uel",
+   "pos": 21,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Rennes",
+   "comp": "uel",
+   "pos": 22,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Torreense",
+   "comp": "uel",
+   "pos": 23,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Marseille",
+   "comp": "uel",
+   "pos": 24,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Celtic",
+   "comp": "uel",
+   "pos": 25,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Omonia",
+   "comp": "uel",
+   "pos": 26,
+   "played": 5,
+   "points": 6
+  },
+  {
+   "team": "Real Sociedad",
+   "comp": "uel",
+   "pos": 27,
+   "played": 5,
+   "points": 5
+  },
+  {
+   "team": "Celje",
+   "comp": "uel",
+   "pos": 28,
+   "played": 5,
+   "points": 5
+  },
+  {
+   "team": "Sparta Prague",
+   "comp": "uel",
+   "pos": 29,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Jagiellonia",
+   "comp": "uel",
+   "pos": 30,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Sturm Graz",
+   "comp": "uel",
+   "pos": 31,
+   "played": 5,
+   "points": 4
+  },
+  {
+   "team": "Celta Vigo",
+   "comp": "uel",
+   "pos": 32,
+   "played": 5,
+   "points": 3
+  },
+  {
+   "team": "Lillestrom",
+   "comp": "uel",
+   "pos": 33,
+   "played": 5,
+   "points": 2
+  },
+  {
+   "team": "Lech Poznan",
+   "comp": "uel",
+   "pos": 34,
+   "played": 5,
+   "points": 2
+  },
+  {
+   "team": "H. Beer Sheva",
+   "comp": "uel",
+   "pos": 35,
+   "played": 5,
+   "points": 1
+  },
+  {
+   "team": "Ararat-Armenia",
+   "comp": "uel",
+   "pos": 36,
+   "played": 5,
+   "points": 0
+  },
+  {
+   "team": "Monaco",
+   "comp": "uecl",
+   "pos": 1,
+   "played": 4,
+   "points": 12
+  },
+  {
+   "team": "Brighton",
+   "comp": "uecl",
+   "pos": 2,
+   "played": 4,
+   "points": 10
+  },
+  {
+   "team": "St. Truiden",
+   "comp": "uecl",
+   "pos": 3,
+   "played": 4,
+   "points": 10
+  },
+  {
+   "team": "Ajax",
+   "comp": "uecl",
+   "pos": 4,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Panathinaikos",
+   "comp": "uecl",
+   "pos": 5,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Lugano",
+   "comp": "uecl",
+   "pos": 6,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Twente",
+   "comp": "uecl",
+   "pos": 7,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Trabzonspor",
+   "comp": "uecl",
+   "pos": 8,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Freiburg",
+   "comp": "uecl",
+   "pos": 9,
+   "played": 4,
+   "points": 9
+  },
+  {
+   "team": "Braga",
+   "comp": "uecl",
+   "pos": 10,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "Mjallby",
+   "comp": "uecl",
+   "pos": 11,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "FC Copenhagen",
+   "comp": "uecl",
+   "pos": 12,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "Brann",
+   "comp": "uecl",
+   "pos": 13,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "Atalanta",
+   "comp": "uecl",
+   "pos": 14,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "Univ. Craiova",
+   "comp": "uecl",
+   "pos": 15,
+   "played": 4,
+   "points": 7
+  },
+  {
+   "team": "Hajduk Split",
+   "comp": "uecl",
+   "pos": 16,
+   "played": 4,
+   "points": 6
+  },
+  {
+   "team": "Aarhus",
+   "comp": "uecl",
+   "pos": 17,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Jablonec",
+   "comp": "uecl",
+   "pos": 18,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Crvena zvezda",
+   "comp": "uecl",
+   "pos": 19,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Nordsjaelland",
+   "comp": "uecl",
+   "pos": 20,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Egnatia",
+   "comp": "uecl",
+   "pos": 21,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Gent",
+   "comp": "uecl",
+   "pos": 22,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Kairat Almaty",
+   "comp": "uecl",
+   "pos": 23,
+   "played": 4,
+   "points": 5
+  },
+  {
+   "team": "Iberia 1999",
+   "comp": "uecl",
+   "pos": 24,
+   "played": 4,
+   "points": 4
+  },
+  {
+   "team": "Midtjylland",
+   "comp": "uecl",
+   "pos": 25,
+   "played": 4,
+   "points": 4
+  },
+  {
+   "team": "Borac Banja Luka",
+   "comp": "uecl",
+   "pos": 26,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "Riga FC",
+   "comp": "uecl",
+   "pos": 27,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "Inter Escaldes",
+   "comp": "uecl",
+   "pos": 28,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "Lincoln Red Imps",
+   "comp": "uecl",
+   "pos": 29,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "Thun",
+   "comp": "uecl",
+   "pos": 30,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "Kauno Zalgiris",
+   "comp": "uecl",
+   "pos": 31,
+   "played": 4,
+   "points": 3
+  },
+  {
+   "team": "CSKA Sofia",
+   "comp": "uecl",
+   "pos": 32,
+   "played": 4,
+   "points": 1
+  },
+  {
+   "team": "Hearts",
+   "comp": "uecl",
+   "pos": 33,
+   "played": 4,
+   "points": 1
+  },
+  {
+   "team": "Getafe",
+   "comp": "uecl",
+   "pos": 34,
+   "played": 4,
+   "points": 1
+  },
+  {
+   "team": "Pafos",
+   "comp": "uecl",
+   "pos": 35,
+   "played": 4,
+   "points": 1
+  },
+  {
+   "team": "KuPS",
+   "comp": "uecl",
+   "pos": 36,
+   "played": 4,
+   "points": 1
+  }
+ ]
+}
