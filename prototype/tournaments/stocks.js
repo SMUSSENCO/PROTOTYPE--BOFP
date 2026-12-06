@@ -112,7 +112,7 @@
   const BOOK = {}, TRADES = {};
   const book = c => {
     if (BOOK[c.n]) return BOOK[c.n];
-    if (STATUS !== 'demo') return (BOOK[c.n] = { ask: [], bid: [] });
+    if (STATUS !== 'demo') return { ask: [], bid: [] };   // not read yet: nothing invented
     const half = Math.max(1, Math.round(c.p * c.sp / 100 / 2)), step = Math.max(1, Math.round(c.p * 0.0015)), r = rng('ob' + c.n);
     return (BOOK[c.n] = {
       ask: Array.from({ length: 12 }, (_, i) => ({ p: c.p + half + i * step, s: 1 + Math.floor(r() * 40) })),
@@ -130,6 +130,7 @@
     return [...m.values()].filter(l => l.s + l.m > 0).sort((a, b) => side === 'ask' ? a.p - b.p : b.p - a.p);
   };
   const quotes = c => {
+    if (STATUS !== 'demo' && !BOOK[c.n]) return { bid: c.bid || c.p - 1, ask: c.ask || c.p + 1, high: c.hi || c.p, low: c.lo || c.p, vol: c.vol24 || 0 };
     const a = levels(c, 'ask')[0], b = levels(c, 'bid')[0];
     const bid = b ? b.p : c.p - 1, ask = a ? a.p : c.p + 1;
     if (STATUS !== 'demo') return { bid, ask, high: c.hi || c.p, low: c.lo || c.p, vol: c.vol24 || 0 };
@@ -180,7 +181,7 @@
     const list = snap.quotes.map(x => {
       const p = x.last || x.bid || x.ask || 0;
       return { id: x.instrument_id, n: x.name, lg: x.league, r: x.uefa_rank || 99, p, d: +x.change24_pct || 0, sp: +x.spread_pct || 0, tr: x.trades24 || 0, tc: 0,
-        hi: x.high24 || p, lo: x.low24 || p, vol24: x.vol24 || 0, held: x.held || 0, warn: x.exclusion_warning };
+        hi: x.high24 || p, lo: x.low24 || p, vol24: x.vol24 || 0, held: x.held || 0, warn: x.exclusion_warning, bid: x.bid, ask: x.ask };
     });
     const byId = Object.fromEntries(list.map(c => [c.id, c]));
     CLUBS.splice(0, CLUBS.length, ...list);
@@ -191,16 +192,8 @@
       const f = fl[o.id] || [], avg = f.length ? Math.round(f.reduce((a, x) => a + x.n * x.p, 0) / f.reduce((a, x) => a + x.n, 0)) : 0;
       return { id: o.id, side: o.side, type: o.type, club: byId[o.instrument_id].n, price: o.price || avg, done: o.filled, qty: o.qty, st: ST[o.status], date: mskDate(o.created_at), fills: f };
     }));
-    // the book from the server holds everyone's orders; your own part is drawn from your orders, the rest is "others"
-    Object.keys(BOOK).forEach(k => delete BOOK[k]);
-    list.forEach(c => { BOOK[c.n] = { ask: [], bid: [] }; });
-    const mine = {};
-    ORDERS.filter(o => o.st === 'active' && o.type !== 'market').forEach(o => { const k = `${o.club}|${o.side}|${o.price}`; mine[k] = (mine[k] || 0) + o.qty - o.done; });
-    snap.book.forEach(b => {
-      const c = byId[b.instrument_id]; if (!c) return;
-      const s = b.qty - (mine[`${c.n}|${b.side}|${b.price}`] || 0);
-      if (s > 0) BOOK[c.n][b.side === 'buy' ? 'bid' : 'ask'].push({ p: b.price, s });
-    });
+    // order books are read per stock when its card is open (loadClub); the lists use the server's best prices
+    Object.keys(BOOK).forEach(k => { if (k !== S.club) delete BOOK[k]; });
     Object.keys(MINE).forEach(k => delete MINE[k]);
     snap.holdings.filter(h => h.qty > 0 && byId[h.instrument_id]).forEach(h => {
       const c = byId[h.instrument_id], avg = h.avg_cost / 100;
@@ -213,7 +206,12 @@
   // one stock's trades and top-10 holders
   async function loadClub(name) {
     const c = CLUB[name]; if (!c) return;
-    const [tr, ho] = await Promise.all([Market.trades(c.id), Market.holders(c.id)]);
+    const [tr, ho, bk] = await Promise.all([Market.trades(c.id), Market.holders(c.id), Market.book(c.id)]);
+    // the server book holds everyone's orders; your own part comes from your orders, the rest is "others"
+    const mine = {};
+    ORDERS.filter(o => o.club === name && o.st === 'active' && o.type !== 'market').forEach(o => { const k = `${o.side}|${o.price}`; mine[k] = (mine[k] || 0) + o.qty - o.done; });
+    BOOK[name] = { ask: [], bid: [] };
+    bk.forEach(b => { const s = b.qty - (mine[`${b.side}|${b.price}`] || 0); if (s > 0) BOOK[name][b.side === 'buy' ? 'bid' : 'ask'].push({ p: b.price, s }); });
     TRADES[name] = tr.map((x, i) => ({ t: Date.parse(x.created_at), s: x.qty, p: x.price, up: i + 1 < tr.length ? x.price >= tr[i + 1].price : true }));
     HOLD[name] = ho;
   }
@@ -374,7 +372,7 @@
   function render() {
     const el = q('#stocks');
     const body = S.tab === 'summary' ? summary() : S.tab === 'market' ? market() : portfolio();
-    el.innerHTML = `<div class="sx-top"><div class="sx-hd"><h1>Биржа акций</h1><div class="grp"><div class="balance glass num"><span>${fmt(BALANCE)}</span>${COIN()}</div><button class="icon-btn avatar" data-profile aria-label="Профиль">${AVATAR}</button></div></div>
+    el.innerHTML = `<div class="sx-top"><div class="sx-hd"><h1>Биржа акций</h1><div class="grp">${ACC && ACC.login === 'owner' ? '<button class="sx-botbtn" data-bot aria-label="Маркетмейкер">Бот</button>' : ''}<div class="balance glass num"><span>${fmt(BALANCE)}</span>${COIN()}</div><button class="icon-btn avatar" data-profile aria-label="Профиль">${AVATAR}</button></div></div>
       <div class="seg sx-seg" role="tablist">${[['summary', 'Сводка'], ['market', 'Рынок'], ['portfolio', 'Портфель']].map(([k, l]) => `<button role="tab" data-tab2="${k}" aria-selected="${k === S.tab}">${l}</button>`).join('')}</div></div>
       ${banner()}<div class="sx-scroll" id="sxScroll">${body}</div>`;
   }
@@ -659,6 +657,7 @@
     const root = q('#stocks');
     root.addEventListener('click', e => {
       if (orderTap(e)) return;
+      if (e.target.closest('[data-bot]')) return window.MMAdmin && window.MMAdmin.open();
       if (e.target.closest('[data-retry]')) { STATUS = 'loading'; render(); return load(true); }
       if (e.target.closest('[data-profile]')) return toast('Откроется профиль');
       const t = e.target.closest('[data-tab2],[data-sum],[data-sv],[data-sper],[data-sdir],[data-lg],[data-mkt],[data-side],[data-st],[data-pf],[data-div],[data-sort],[data-dopen],[data-club]');

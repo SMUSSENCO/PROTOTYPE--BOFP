@@ -54,6 +54,7 @@ async function check(name, fn) {
     await ctx.route(CDN, route => route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(UMD) }));
     const page = await ctx.newPage(); page.setDefaultTimeout(8000);
     page.on('pageerror', e => errors.push(`${login}: ${e.message}`));
+    page.on('dialog', d => d.accept());
     await page.goto(`http://localhost:${srv.address().port}/?notour`);
     await page.waitForFunction(() => window.Stocks);
     await page.click('#tabbar [data-tab="wallet"]');
@@ -76,6 +77,7 @@ async function check(name, fn) {
   };
   const tab = (page, t) => page.click(`#sxCard [data-dtab="${t}"]`);
 
+  const MONEY = sql('select sum(available + locked) from wallets');
   const p1 = await open('test-1');
   let w0, ask0, bid0;
 
@@ -92,19 +94,21 @@ async function check(name, fn) {
     await card(p1);
     const b = await book(p1), a = bookDb('sell'), d = bookDb('buy');
     assert.deepEqual(b.asks.map(x => [x.p, x.s]), a); assert.deepEqual(b.bids.map(x => [x.p, x.s]), d);
-    const mine = sql(`select count(*) from orders where account_id = '${acc('test-1')}' and instrument_id = ${inst} and status in ('open','partial')`);
-    assert.equal(b.asks.concat(b.bids).filter(x => x.mine).length > 0, +mine > 0);
+    // test-1's orders at prices shown in the book are tagged, and only those
+    const shown = b.asks.concat(b.bids).map(x => x.p);
+    const mine = sql(`select distinct price from orders where account_id = '${acc('test-1')}' and instrument_id = ${inst} and status in ('open','partial') and type = 'limit'`).split('\n').filter(Boolean).map(Number).filter(p => shown.includes(p)).sort();
+    assert.deepEqual(b.asks.concat(b.bids).filter(x => x.mine).map(x => x.p).sort(), mine);
     ask0 = a[0][0]; bid0 = d[0][0];
   });
 
   await check('market buy of 2 shares: the server records the trade, takes the ask, pays coins + 0.5%, and it survives a reload', async () => {
-    const t0 = tradesDb(), id0 = lastTrade(), k0 = wallet('kubyshka')[0], [q0] = held('test-1'), a0 = bookDb('sell')[0];
+    const t0 = tradesDb(), id0 = lastTrade(), [q0] = held('test-1'), a0 = bookDb('sell')[0];
     await trade(p1, 'buy', 'market', 2);
     assert.equal(tradesDb(), t0 + (a0[1] >= 2 ? 1 : 2), 'trade rows on the server');
     assert.equal(held('test-1')[0], q0 + 2, 'shares on the server');
     const cost = sql(`select sum(price * qty * 100 + fee_buyer) from trades where id > ${id0} and buyer_id = '${acc('test-1')}'`);
     assert.equal(wallet('test-1')[0], w0[0] - +cost, 'coins on the server');
-    assert.equal(wallet('kubyshka')[0] - k0, +sql(`select sum(fee_buyer + fee_seller) from trades where id > ${id0}`), 'both fees to КУБЫШКА');
+    assert.equal(+sql(`select coalesce(sum(delta_available), 0) from ledger where reason = 'fee_income' and trade_id > ${id0} and account_id = '${acc('mm')}'`), +sql(`select sum(fee_buyer + fee_seller) from trades where id > ${id0}`), 'all fees go to the market maker');
     await p1.reload(); await p1.waitForFunction(() => window.Stocks); await p1.click('#tabbar [data-tab="wallet"]'); await p1.waitForFunction(() => window.Stocks.status() === 'live');
     await card(p1); await tab(p1, 'trades');
     assert.equal(+(await p1.locator('#sxCard .trr').first().locator('span').nth(1).textContent()), a0[1] >= 2 ? 2 : a0[1], 'the trade is listed after reload');
@@ -183,11 +187,54 @@ async function check(name, fn) {
     assert.match(err, /not enough coins/); assert.equal(tradesDb(), t0);
   });
 
+  // ---------- market maker (the server's 1-second job is played here by mm.process()) ----------
+  const tick = () => sql(`select mm.process('test')`);
+  const mmOrders = (club = null) => +sql(`select count(*) from orders where account_id = '${acc('mm')}' and status in ('open','partial')${club ? ` and instrument_id = ${club}` : ''}`);
+  const po = await open('owner');
+  await check('owner switches the market maker on from the admin screen; it quotes all 28 stocks', async () => {
+    assert.ok(await po.isVisible('#stocks [data-bot]'), 'the Бот button is there for the owner');
+    assert.equal(await p1.locator('#stocks [data-bot]').count(), 0, 'and not for test accounts');
+    await po.click('#stocks [data-bot]'); await po.waitForSelector('#sxBot [data-botsw]');
+    if (sql('select enabled from mm.config') !== 't') { await po.click('#sxBot [data-botsw]'); await po.waitForTimeout(500); }
+    assert.equal(sql('select enabled from mm.config'), 't');
+    tick();
+    assert.equal(+sql(`select count(distinct instrument_id) from orders where account_id = '${acc('mm')}' and status = 'open'`), 28);
+    await po.waitForTimeout(3300);
+    assert.equal(await po.locator('#sxBot .mb-row').count(), 28, 'admin table lists every stock');
+    assert.match(await po.textContent('#sxBot .mb-top'), /Работает/);
+  });
+
+  await check('top-3 stocks: the bot quotes a 0.10 % spread (± 1 coin) around P_mid', async () => {
+    const r = sql(`select s.p_mid || '|' || (select min(price) from orders o where o.account_id = '${acc('mm')}' and o.instrument_id = s.club_id and side = 'sell' and status = 'open') || '|' || (select max(price) from orders o where o.account_id = '${acc('mm')}' and o.instrument_id = s.club_id and side = 'buy' and status = 'open') from mm.state s where rank = 1`).split('|').map(Number);
+    const [mid, ask, bid] = r;
+    assert.ok(Math.abs((ask - bid) - mid * 0.001) <= 2, `ask ${ask} bid ${bid} mid ${mid}`);
+  });
+
+  await check('a player buys from the bot: within one tick it re-quotes, P_mid goes up, and the bot paid no fee', async () => {
+    const m0 = +sql(`select p_mid from mm.state where club_id = ${inst}`), id0 = lastTrade();
+    const askMM = +sql(`select min(price) from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and side = 'sell' and status = 'open'`);
+    const below = +sql(`select coalesce(sum(qty - filled), 0) from orders where instrument_id = ${inst} and side = 'sell' and status in ('open','partial') and price <= ${askMM} and account_id <> '${acc('mm')}'`);
+    sql(`select place_order(${inst}, 'buy', 'market', ${below + 120}, null, '${acc('test-9')}')`);
+    assert.equal(sql(`select count(*) from mm.queue where club_id = ${inst}`), '1', 'the trade queued the stock');
+    tick();
+    const m1 = +sql(`select p_mid from mm.state where club_id = ${inst}`);
+    assert.ok(m1 > m0, `P_mid ${m0} → ${m1}`);
+    assert.equal(sql(`select detail->>'reason' from mm.log where club_id = ${inst} order by id desc limit 1`), 'test');
+    assert.equal(sql(`select count(*) from trades where id > ${id0} and ((seller_id = '${acc('mm')}' and fee_seller <> 0) or (buyer_id = '${acc('mm')}' and fee_buyer <> 0))`), '0');
+  });
+
+  await check('owner switches it off: every bot order leaves the book', async () => {
+    await po.click('#sxBot [data-botsw]'); await po.waitForTimeout(500);
+    assert.equal(sql('select enabled from mm.config'), 'f');
+    tick();
+    assert.equal(mmOrders(), 0);
+  });
+
   await check('server books balance: wallets = ledger, reserved = open sells, locked = open buys, money and shares conserved', async () => {
     assert.equal(sql(`select count(*) from wallets w where (select coalesce(sum(delta_available),0) from ledger l where l.account_id=w.account_id)<>w.available or (select coalesce(sum(delta_locked),0) from ledger l where l.account_id=w.account_id)<>w.locked`), '0');
     assert.equal(sql(`select count(*) from holdings h where reserved <> coalesce((select sum(qty-filled) from orders o where o.account_id=h.account_id and o.instrument_id=h.instrument_id and o.side='sell' and o.type='limit' and o.status in ('open','partial')),0)`), '0');
     assert.equal(sql(`select count(*) from wallets where locked <> coalesce((select sum(locked) from orders o where o.account_id=wallets.account_id and status in ('open','partial')),0)`), '0');
-    assert.equal(sql('select sum(available + locked) from wallets'), '495000000000');
+    assert.equal(sql('select sum(available + locked) from wallets'), MONEY);
     assert.equal(sql('select sum(qty) from holdings'), '558309');
   });
 

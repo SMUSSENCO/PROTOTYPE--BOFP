@@ -14,7 +14,7 @@
     'Newcastle United': 'newcastle-united', 'Paris Saint-Germain': 'paris-saint-germain', 'Real Madrid': 'real-madrid', 'Roma': 'roma',
     'S.L. Benfica': 'sl-benfica', 'Sporting CP': 'sporting-cp', 'Tottenham Hotspur': 'tottenham-hotspur', 'Villarreal': 'villarreal-cf' };
   const ERR = { 'not enough coins': 'Недостаточно коинов', 'not enough free shares': 'Недостаточно свободных акций', 'stock is not trading': 'Торги по акции остановлены',
-    'not signed in': 'Нет входа в аккаунт', 'bad order': 'Неверная заявка', 'limit order needs a price': 'Укажите цену' };
+    'not signed in': 'Нет входа в аккаунт', 'bad order': 'Неверная заявка', 'limit order needs a price': 'Укажите цену', 'owner only': 'только для аккаунта owner' };
   const ru = e => { const m = (e && e.message) || String(e); return ERR[m] || m; };
   const ok = r => { if (r.error) throw r.error; return r.data; };
 
@@ -48,9 +48,8 @@
   async function snapshot() {
     await signIn();
     const c = client();
-    const [quotes, book, acc, wallet, holdings, orders] = await Promise.all([
+    const [quotes, acc, wallet, holdings, orders] = await Promise.all([
       c.from('quotes').select('*').order('instrument_id'),
-      c.from('order_book').select('instrument_id,side,price,qty,orders'),
       c.from('accounts').select('id,login,display_name').maybeSingle(),
       c.from('wallets').select('available,locked').maybeSingle(),
       c.from('holdings').select('instrument_id,qty,reserved,avg_cost'),
@@ -58,8 +57,16 @@
     ].map(p => p.then(ok)));
     const ids = orders.filter(o => o.filled > 0).map(o => o.id);
     const fills = ids.length ? ok(await c.from('order_events').select('order_id,qty,price,created_at').eq('kind', 'fill').in('order_id', ids).order('id')) : [];
-    return { quotes, book, account: acc, wallet: wallet || { available: 0, locked: 0 }, holdings, orders, fills };
+    return { quotes, account: acc, wallet: wallet || { available: 0, locked: 0 }, holdings, orders, fills };
   }
+  // one stock's book, 40 best levels per side (the server returns at most 1000 rows per request)
+  const book = async id => {
+    const [a, b] = await Promise.all([
+      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'sell').order('price', { ascending: true }).limit(40),
+      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'buy').order('price', { ascending: false }).limit(40),
+    ].map(p => p.then(ok)));
+    return a.concat(b);
+  };
   const trades = id => client().from('trades').select('id,price,qty,taker_side,created_at').eq('instrument_id', id).order('id', { ascending: false }).limit(60).then(ok);
   const holders = id => client().from('top_holders').select('display_name,qty,pct,pos').eq('instrument_id', id).order('pos').then(ok);
   const candles = (id, bucketSec, fromMs) => client().rpc('candles', { p_instrument: id, p_bucket: `${bucketSec} seconds`, p_from: new Date(fromMs).toISOString() }).then(ok);
@@ -80,5 +87,8 @@
         .subscribe(st => onState && onState(st));
     } catch (e) { onState && onState('ERROR'); }
   }
-  window.Market = { URL, CREST, signIn, snapshot, trades, holders, candles, place, cancel, live, ru, who: () => who };
+  // owner only: the market maker's admin screen
+  async function mmAdmin() { await signIn(); return ok(await client().rpc('mm_admin')); }
+  async function mmSet(on) { await signIn(); return ok(await client().rpc('mm_admin_set', { p_enabled: on })); }
+  window.Market = { URL, CREST, signIn, snapshot, book, trades, holders, candles, place, cancel, live, mmAdmin, mmSet, ru, who: () => who };
 })();

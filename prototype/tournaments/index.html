@@ -1209,6 +1209,33 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .sx-banner.err button{margin-left:auto;padding:4px 10px;border-radius:8px;background:var(--fill-3);color:var(--text);font-weight:700;font-size:12px}
 .sx-banner.demo{color:#F5C542}
 .sx-go.busy{opacity:.6}
+.sx-botbtn{height:34px;padding:0 12px;border-radius:10px;background:var(--fill-2);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;font-weight:800;color:#F5C542}
+.mb-card{z-index:25}
+.mb{padding-bottom:40px}
+.mb-err{padding:20px;color:var(--dn)}
+.mb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--line)}
+.mb-top b{display:block;font-size:17px}.mb-top small{font-size:12px;color:var(--text-3)}
+.mb-sw{position:relative;width:54px;height:32px;border-radius:16px;background:var(--fill-3);transition:background .2s}
+.mb-sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.mb-sw.on{background:var(--up)}.mb-sw.on i{transform:translateX(22px)}
+.mb-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.mb-kpi div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:var(--fill-1);min-width:0}
+.mb-kpi small{font-size:10.5px;color:var(--text-3)}.mb-kpi b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb-note{margin:0 0 10px;font-size:11.5px;line-height:1.45;color:var(--text-3)}
+.mb-tabs{margin-bottom:8px}
+.mb-th,.mb-row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:6px;align-items:center}
+.mb-th{font-size:10.5px;font-weight:700;color:var(--text-3);padding:0 4px 6px;border-bottom:1px solid var(--line)}
+.mb-th small,.mb-row small{display:block;font-size:10px;font-weight:500;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb-th span:not(:first-child),.mb-row>span:not(:first-child){text-align:right}
+.mb-row{padding:8px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.mb-row .nm{display:grid;grid-template-columns:22px 1fr;column-gap:6px;align-items:center;min-width:0}
+.mb-row .nm .crest-img,.mb-row .nm .crest{width:20px;height:20px;grid-row:span 2}
+.mb-row .nm b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qbar{position:relative;display:block;height:4px;margin:0 0 3px auto;width:100%;border-radius:2px;background:var(--fill-2)}
+.qbar i{position:absolute;top:0;bottom:0;border-radius:2px}.qbar .neg{background:var(--dn)}.qbar .pos{background:var(--up)}
+.mb-log{display:grid;grid-template-columns:62px 1fr auto;gap:8px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:12.5px}
+.mb-log small{display:block;color:var(--text-3);font-size:11px}
+.mb-log.error b{color:var(--dn)}.mb-log.enabled b,.mb-log.buyout b{color:var(--up)}
 </style>
 
 <div class="ambient" aria-hidden="true">
@@ -1239,6 +1266,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 
 <section class="sx" id="stocks" hidden aria-label="Биржа акций"></section>
 <aside class="sx-card" id="sxCard" aria-hidden="true" aria-label="Акция клуба"></aside>
+<aside class="sx-card mb-card" id="sxBot" aria-hidden="true" aria-label="Маркетмейкер"></aside>
 <aside class="sx-player" id="sxPlayer" aria-label="Торговый профиль игрока"></aside>
 <div class="sx-scrim" id="sxScrim"></div>
 <aside class="sx-sheet sx-modal" id="sxModal" aria-label="Акционеры"></aside>
@@ -1270,3 +1298,4 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 <script src="search.js"></script>
 <script src="account.js"></script>
 <script src="ptr.js"></script>
+<script src="mm-admin.js"></script>

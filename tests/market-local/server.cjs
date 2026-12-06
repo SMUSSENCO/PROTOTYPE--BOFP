@@ -21,7 +21,7 @@ async function start({ copy = false } = {}) {
   const restPort = 3000 + Math.floor(Math.random() * 2000);
   const rest = spawn(process.env.POSTGREST || 'postgrest', [], {
     env: { ...process.env, PGRST_DB_URI: `postgres://authenticator:local@localhost:${PG.port}/${db}`, PGRST_DB_SCHEMAS: 'public',
-      PGRST_DB_ANON_ROLE: 'anon', PGRST_JWT_SECRET: SECRET, PGRST_SERVER_PORT: String(restPort), PGRST_LOG_LEVEL: 'error' },
+      PGRST_DB_ANON_ROLE: 'anon', PGRST_DB_MAX_ROWS: '1000', PGRST_JWT_SECRET: SECRET, PGRST_SERVER_PORT: String(restPort), PGRST_LOG_LEVEL: 'error' },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
   // ready once the schema cache is loaded (503 until then)
