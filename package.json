@@ -5,6 +5,7 @@
   "scripts": {
     "test": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/tournaments.test.cjs",
     "test:market": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/market.test.cjs",
-    "test:market-demo": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/market-demo.test.cjs"
+    "test:market-demo": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/market-demo.test.cjs",
+    "flashscore": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tools/flashscore/scrape.cjs"
   }
 }
