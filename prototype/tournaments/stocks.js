@@ -500,7 +500,7 @@
   }
   function openCard(name) {
     if (!CLUB[name]) return toast('Нет такой акции на бирже');
-    S.club = name; S.dTab = 'book'; detail();
+    S.club = name; S.dTab = 'chart'; detail();
     if (STATUS !== 'demo') loadClub(name).then(() => { if (S.club === name) keepScroll(detail, '#sxCard', '#sxCardBody'); }).catch(() => {}); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
   function closeCard() { if (S.sel && S.selCtx === 'd') { S.sel = null; selUI(); } q('#sxCard').classList.remove('show'); q('#sxCard').setAttribute('aria-hidden', 'true'); S.club = null; }
 

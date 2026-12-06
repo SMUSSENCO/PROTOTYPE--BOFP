@@ -54,9 +54,10 @@ const num = s => +String(s).replace(/[^\d]/g, '');
   const tab = t => page.click(`#sxCard [data-dtab="${t}"]`);
   const CLUB = 'Барселона'; // you hold 388 shares of it
 
-  await check('a stock opens on the order book tab', async () => {
+  await check('a stock opens on the chart tab; the book is one tap away', async () => {
     await page.evaluate(c => window.Stocks.openCard(c), CLUB);
-    assert.equal(await page.getAttribute('#sxCard [data-dtab="book"]', 'aria-selected'), 'true');
+    assert.equal(await page.getAttribute('#sxCard [data-dtab="chart"]', 'aria-selected'), 'true');
+    await tab('book');
     assert.ok(await page.isVisible('#sxCard .sx-ob'));
   });
 

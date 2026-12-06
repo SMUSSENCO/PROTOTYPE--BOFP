@@ -64,7 +64,7 @@ async function check(name, fn) {
     const rd = r => ({ p: +r.dataset.p, s: +r.dataset.s, mine: r.classList.contains('mine'), tag: (r.querySelector('em') || {}).textContent || '' });
     return { asks: [...document.querySelectorAll('#sxCard .sx-ob .obr.a')].map(rd).reverse(), bids: [...document.querySelectorAll('#sxCard .sx-ob .obr.b')].map(rd), spread: document.querySelector('#sxCard .sx-ob .obm').textContent };
   });
-  const card = async page => { await page.evaluate(c => window.Stocks.openCard(c), CLUB); await page.waitForSelector('#sxCard .sx-ob'); };
+  const card = async page => { await page.evaluate(c => window.Stocks.openCard(c), CLUB); await page.click('#sxCard [data-dtab="book"]'); await page.waitForSelector('#sxCard .sx-ob'); };
   const trade = async (page, side, type, n, price) => {
     await page.click(`#sxCard [data-trade="${side}"]`);
     if (type === 'limit') await page.click('#sxTrade [data-ttype="limit"]');
