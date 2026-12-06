@@ -382,6 +382,7 @@
     const box = q(sc), top = box ? box.scrollTop : 0, xs = [...document.querySelectorAll(`${root} :is(${STRIPS})`)].map(e => e.scrollLeft);
     fn();
     const n = q(sc); if (n) n.scrollTop = top;
+    if (S.center && sc === '#sxCardBody') centerBook();
     document.querySelectorAll(`${root} :is(${STRIPS})`).forEach((e, i) => { if (xs[i] != null) e.scrollLeft = xs[i]; });
   };
 
@@ -445,14 +446,13 @@
   // columns: Всего (coins at the level), Цена, Объём (shares at the level, your part tagged), Сумма (shares
   // added up from the best price outwards: how many you must buy or sell to move the price to this level)
   function bookHTML(c) {
-    const qt = quotes(c), cum = side => { let t = 0; return levels(c, side).slice(0, 10).map(x => ({ ...x, v: x.s + x.m, sum: (t += x.s + x.m) })); };
+    const qt = quotes(c), cum = side => { let t = 0; return levels(c, side).map(x => ({ ...x, v: x.s + x.m, sum: (t += x.s + x.m) })); };
     const asks = cum('ask').reverse(), bids = cum('bid');
     const mx = Math.max(1, ...asks.map(x => x.sum), ...bids.map(x => x.sum));
     const row = (x, cls) => `<div class="obr ${cls}${x.m ? ' mine' : ''}" data-p="${x.p}" data-s="${x.v}" data-sum="${x.sum}"${x.m ? ` data-ord="${x.ids[0]}"` : ''}><i style="width:${x.sum / mx * 100}%"></i>`
       + `<span class="num ot">${fmt(x.p * x.v)}</span><span class="num op">${fmt(x.p)}</span>`
       + `<span class="num ov">${fmt(x.v)}${x.m ? `<em class="num" title="Ваши заявки на этой цене">${fmt(x.m)}${ICO.chevR}</em>` : ''}</span><span class="num os">${fmt(x.sum)}</span></div>`;
-    return `<div class="sx-ob"><div class="obh"><span class="ot">Всего</span><span class="op">Цена</span><span class="ov">Объём</span><span class="os">Сумма</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}
-      <p class="obn">Всего — сумма в коинах на уровне цены. Объём — акций по этой цене, <em class="num">N</em> — из них Ваши, нажмите, чтобы открыть заявку. Сумма — акций нарастающим итогом от лучшей цены.</p></div>`;
+    return `<div class="sx-ob"><div class="obh"><span class="ot">Всего</span><span class="op">Цена</span><span class="ov">Объём</span><span class="os">Сумма</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}</div>`;
   }
   function tradesHTML(c) {
     const r = rng('tr' + c.n); let t = Date.parse(`${TODAY}T21:10:00+03:00`), prev = c.p;
@@ -471,22 +471,25 @@
     else if (S.dTab === 'book') pane = bookHTML(c);
     else if (S.dTab === 'trades') pane = tradesHTML(c);
     else pane = ordersHTML(mineOrders, 'd');
-    const top3 = h.list.slice(0, 3);
     q('#sxCard').innerHTML = `<div class="sx-ch"><button class="ib" data-cclose aria-label="Назад">${ICO.back}</button><span class="ttl">${crest(c.n)}${esc(c.n)}</span>
         <button class="ib star ${watch.has(c.n) ? 'on' : ''}" data-watch aria-label="${watch.has(c.n) ? 'Убрать из избранного' : 'В избранное'}">${watch.has(c.n) ? ICO.starOn : ICO.star}</button></div>
       ${tasksHTML(c)}
-      <div class="sx-cb" id="sxCardBody">
+      <div class="sx-cb fixed">
         <div class="sx-price"><div class="big num">${fmt(c.p)}<small>,00</small>${COIN()}</div><div class="kv"><span>Объём</span><b class="num">${qt.vol}</b></div><div class="kv"><span>24 ч</span><b class="num ${tone(c.d)}">${pct(c.d, 2)}</b></div></div>
         <div class="sx-q4">${[['Макс.', qt.high], ['Мин.', qt.low], ['Покупка', qt.bid, 'up'], ['Продажа', qt.ask, 'dn']].map(([l, v, t]) => `<div><span>${l}</span><b class="num ${t || ''}">${fmt(v)}</b></div>`).join('')}</div>
-        <div class="sx-own">
-          <div class="col"><span class="lb">Ваши акции</span><b class="num">${fmt(mine)}</b><span class="lb">В резерве</span><b class="num sm">${fmt(res)}</b><small>в активных заявках на продажу</small></div>
-          <div class="col"><span class="lb">У игроков</span><b class="num">${fmt(h.total)}</b><span class="lb">Топ-3 акционера</span>
-            ${top3.map(x => `<div class="t3"><span>${esc(x.nick)}</span><span class="num">${fmt(x.pct, 1)}%</span></div>`).join('')}
-            <button class="more" data-lb>Подробнее${ICO.chev}</button></div></div>
+        <div class="sx-own compact">
+          <span><small>Ваши акции</small><b class="num">${fmt(mine)}</b></span><span><small>В резерве</small><b class="num">${fmt(res)}</b></span>
+          <span><small>У игроков</small><b class="num">${fmt(h.total)}</b></span><button class="more" data-lb aria-label="Акционеры">Топ-3 ›</button></div>
         <div class="seg sx-dt" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-dtab="${k}" aria-selected="${k === S.dTab}">${l}${k === 'orders' && mineOrders.some(o => o.st === 'active') ? `<i class="badge num">${mineOrders.filter(o => o.st === 'active').length}</i>` : ''}</button>`).join('')}</div>
-        <div class="sx-pane">${pane}</div>
       </div>
+      <div class="sx-pane ${S.dTab}" id="sxCardBody">${pane}</div>
       <div class="sx-cta"><button class="b buy" data-trade="buy">${ICO.buy}Купить</button><button class="b sell" data-trade="sell">${ICO.sell}Продать</button></div>`;
+  }
+  // the whole book scrolls inside its pane; it opens with the spread in the middle
+  function centerBook() {
+    const c = CLUB[S.club], sp = c && S.dTab === 'book' && S.center && q('#sxCard .sx-ob .obm');
+    if (!sp || !(levels(c, 'ask').length || levels(c, 'bid').length)) return;
+    const pane = q('#sxCardBody'); pane.scrollTop = sp.offsetTop - pane.offsetTop - pane.clientHeight / 2 + sp.offsetHeight / 2; S.center = false;
   }
   // unfinished dividend tasks for a stock in the portfolio: trades still to make per period
   const DIV_N = { month: 'Месяц', quarter: 'Квартал', year: 'Год' };
@@ -498,7 +501,7 @@
   }
   function openCard(name) {
     if (!CLUB[name]) return toast('Нет такой акции на бирже');
-    S.club = name; S.dTab = 'chart'; detail();
+    S.club = name; S.dTab = 'chart'; S.center = true; detail(); centerBook();
     if (STATUS !== 'demo') loadClub(name).then(() => { if (S.club === name) keepScroll(detail, '#sxCard', '#sxCardBody'); }).catch(() => {}); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
   function closeCard() { if (S.sel && S.selCtx === 'd') { S.sel = null; selUI(); } q('#sxCard').classList.remove('show'); q('#sxCard').setAttribute('aria-hidden', 'true'); S.club = null; }
 
@@ -684,7 +687,7 @@
       if (d.lb != null) return openModal();
       if (d.trade) return openTrade(d.trade);
       const body = q('#sxCardBody'), top = body.scrollTop;
-      if (d.dtab) S.dTab = d.dtab;
+      if (d.dtab) { S.dTab = d.dtab; S.center = true; }
       else if (d.period) S.period = d.period;
       else if (d.dside) S.dside = d.dside;
       else if (d.dst) S.dst = d.dst;

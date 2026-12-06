@@ -38,7 +38,7 @@ async function check(name, fn) {
   const acc = login => sql(`select id from accounts where login = '${login}'`);
   const wallet = login => sql(`select available || '|' || locked from wallets where account_id = '${acc(login)}'`).split('|').map(Number);
   const held = login => { const r = sql(`select qty || '|' || reserved from holdings where account_id = '${acc(login)}' and instrument_id = ${inst}`); return r ? r.split('|').map(Number) : [0, 0]; };
-  const bookDb = side => sql(`select price || ':' || qty from order_book where instrument_id = ${inst} and side = '${side}' order by price ${side === 'buy' ? 'desc' : 'asc'} limit 10`).split('\n').filter(Boolean).map(x => x.split(':').map(Number));
+  const bookDb = side => sql(`select price || ':' || qty from order_book where instrument_id = ${inst} and side = '${side}' order by price ${side === 'buy' ? 'desc' : 'asc'} limit 200`).split('\n').filter(Boolean).map(x => x.split(':').map(Number));
   const tradesDb = () => +sql(`select count(*) from trades`);
   const lastTrade = () => +sql('select coalesce(max(id), 0) from trades');
 

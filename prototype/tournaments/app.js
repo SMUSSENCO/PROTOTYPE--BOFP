@@ -1054,8 +1054,8 @@ function renderChrome() {
   renderSports();
 }
 
-// light theme is parked for now: the prototype is dark only, whatever the device prefers
-document.documentElement.dataset.theme = 'dark';
+// theme: dark by default, light on request (switch in the account sheet: long press on the avatar)
+document.documentElement.dataset.theme = (() => { try { return localStorage.getItem('bofp-theme') === 'light' ? 'light' : 'dark'; } catch (e) { return 'dark'; } })();
 
 async function init() {
   renderChrome();

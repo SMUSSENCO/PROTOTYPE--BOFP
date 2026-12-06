@@ -1,7 +1,7 @@
 /* Pull to refresh: drag any screen's list down from its very top and let go.
    The screen that owns the list gets a «bofp:refresh» event and redraws itself. */
 (() => {
-  const LISTS = '.sx-cb, .sx-scroll, .tn-scroll, .sr-res, .scroll';
+  const LISTS = '.sx-pane, .sx-cb, .sx-scroll, .tn-scroll, .sr-res, .scroll';
   const NEED = 70, MAX = 110;
   const ico = document.createElement('div');
   ico.id = 'ptr'; ico.setAttribute('aria-hidden', 'true');
