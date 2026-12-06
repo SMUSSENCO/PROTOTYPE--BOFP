@@ -545,7 +545,8 @@
     const t = S.trade, c = CLUB[S.club], qt = quotes(c), owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
     q('#sxTrade').innerHTML = `<div class="sx-mh"><span class="ttl">${crest(c.n)}${esc(c.n)}</span><button class="ib" data-tclose aria-label="Закрыть">${ICO.close}</button></div>
       <div class="sx-q4">${[['Макс.', qt.high], ['Мин.', qt.low], ['Покупка', qt.bid, 'up'], ['Продажа', qt.ask, 'dn']].map(([l, v, tn]) => `<div><span>${l}</span><b class="num ${tn || ''}">${fmt(v)}</b></div>`).join('')}</div>
-      <p class="sx-hold num">Ваши акции: <b>${fmt(MINE[c.n] ? MINE[c.n].q : 0)}</b> · свободно для продажи: <b>${fmt(Math.max(0, owned))}</b></p>
+      <div class="sx-hold num"><span>Всего<b>${fmt(MINE[c.n] ? MINE[c.n].q : 0)}</b></span><span>В резерве<b>${fmt(reserved(c.n))}</b></span><span>Свободно<b class="${owned > 0 ? 'up' : ''}">${fmt(Math.max(0, owned))}</b></span></div>
+      ${reserved(c.n) ? `<p class="sx-resv">${fmt(reserved(c.n))} ${plural(reserved(c.n), 'акция', 'акции', 'акций')} в резерве: стоят в Ваших заявках на продажу. Чтобы продать их иначе, отмените заявку. <button data-tres>Мои заявки</button></p>` : ''}
       <span class="sx-lab">Тип сделки</span>
       <div class="sx-side"><button class="buy" data-tside="buy" aria-pressed="${t.side === 'buy'}">${ICO.buy}Купить</button><button class="sell" data-tside="sell" aria-pressed="${t.side === 'sell'}">${ICO.sell}Продать</button></div>
       <span class="sx-lab">Тип заявки</span>
@@ -708,6 +709,7 @@
       const t = e.target.closest('button'); if (!t || t.disabled) return;
       const d = t.dataset, tr = S.trade;
       if (d.tclose != null) return closeTrade();
+      if (d.tres != null) { closeTrade(); S.dTab = 'orders'; S.dst = 'active'; return keepScroll(detail, '#sxCard', '#sxCardBody'); }
       if (d.tgo != null) return submit();
       if (d.tside) { tr.side = d.tside; const qt = quotes(CLUB[S.club]); tr.price = tr.side === 'buy' ? qt.bid : qt.ask; }
       else if (d.ttype) tr.type = d.ttype;
