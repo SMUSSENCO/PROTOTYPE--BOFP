@@ -30,7 +30,10 @@
     }).join('');
     const log = (D.log || []).map(l => {
       const d = l.detail || {};
-      const what = l.action === 'requote' ? `P_mid ${fmt(d.p_mid, 1)} · q ${fmt(+d.q, 3)} · снято ${d.cancelled} · выставлено ${d.placed}${d.reason === 'trade' ? ' · после сделки' : d.reason === 'fair' ? ' · пересчёт цен' : ''}`
+      const why = d.after ? `после сделки: ${esc(d.after.buyer)} купил у ${esc(d.after.seller)} ${fmt(d.after.qty)} акц. по ${fmt(d.after.price)}`
+        : { fair: 'пересчёт цены по таблицам (раз в минуту)', enabled: 'бот включён', anchor: 'новый дневной коридор', fix: 'обновление правил бота', tick: 'плановая проверка' }[d.reason] || esc(d.reason || '');
+      const lv = (arr, cls, lab) => (arr || []).map(([p, n]) => `<i class="${cls}">${lab} ${fmt(n)} × ${fmt(p)}</i>`).join('');
+      const what = l.action === 'requote' ? `${why}<br>центр ${fmt(d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} · снято ${d.cancelled}, выставлено ${d.placed}<span class="ord">${lv(d.asks, 's', 'продажа')}${lv(d.bids, 'b', 'покупка')}</span>`
         : l.action === 'buyout' ? `${fmt(d.shares)} акц. за ${fmt(d.coins)} коинов, начислено ${fmt(d.credited)}`
         : l.action === 'ingest' ? `строк таблиц ${d.table_rows}, еврокубки ${d.eurocups}, лайв ${d.live}`
         : l.action === 'error' ? esc(d.error || '') : l.action === 'stopped' ? `снято ${d.cancelled}` : esc(d.by || '');

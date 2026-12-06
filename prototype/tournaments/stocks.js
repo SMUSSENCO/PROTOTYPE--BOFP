@@ -123,9 +123,9 @@
   // one side of the book, best price first: {p, s (others), m (yours), ids}
   const levels = (c, side) => {
     const m = new Map();
-    book(c)[side].forEach(x => m.set(x.p, { p: x.p, s: x.s, m: 0, ids: [] }));
+    book(c)[side].forEach(x => m.set(x.p, { p: x.p, s: x.s, m: 0, mm: x.mm || 0, ids: [] }));
     ORDERS.filter(o => o.club === c.n && live(o) && (o.side === 'buy') === (side === 'bid')).forEach(o => {
-      const l = m.get(o.price) || { p: o.price, s: 0, m: 0, ids: [] }; l.m += o.qty - o.done; l.ids.push(o.id); m.set(o.price, l);
+      const l = m.get(o.price) || { p: o.price, s: 0, m: 0, mm: 0, ids: [] }; l.m += o.qty - o.done; l.ids.push(o.id); m.set(o.price, l);
     });
     return [...m.values()].filter(l => l.s + l.m > 0).sort((a, b) => side === 'ask' ? a.p - b.p : b.p - a.p);
   };
@@ -211,7 +211,7 @@
     const mine = {};
     ORDERS.filter(o => o.club === name && o.st === 'active' && o.type !== 'market').forEach(o => { const k = `${o.side}|${o.price}`; mine[k] = (mine[k] || 0) + o.qty - o.done; });
     BOOK[name] = { ask: [], bid: [] };
-    bk.forEach(b => { const s = b.qty - (mine[`${b.side}|${b.price}`] || 0); if (s > 0) BOOK[name][b.side === 'buy' ? 'bid' : 'ask'].push({ p: b.price, s }); });
+    bk.forEach(b => { const s = b.qty - (mine[`${b.side}|${b.price}`] || 0); if (s > 0) BOOK[name][b.side === 'buy' ? 'bid' : 'ask'].push({ p: b.price, s, mm: b.mm_qty || 0 }); });
     TRADES[name] = tr.map((x, i) => ({ t: Date.parse(x.created_at), s: x.qty, p: x.price, up: i + 1 < tr.length ? x.price >= tr[i + 1].price : true }));
     HOLD[name] = ho;
   }
@@ -450,7 +450,7 @@
     const asks = cum('ask').reverse(), bids = cum('bid');
     const mx = Math.max(1, ...asks.map(x => x.sum), ...bids.map(x => x.sum));
     const row = (x, cls) => `<div class="obr ${cls}${x.m ? ' mine' : ''}" data-p="${x.p}" data-s="${x.v}" data-sum="${x.sum}"${x.m ? ` data-ord="${x.ids[0]}"` : ''}><i style="width:${x.sum / mx * 100}%"></i>`
-      + `<span class="num ot">${fmt(x.p * x.v)}</span><span class="num op">${fmt(x.p)}</span>`
+      + `<span class="num ot">${fmt(x.p * x.v)}</span><span class="num op">${x.mm ? '<b class="mmk" title="Заявка маркетмейкера">M</b>' : ''}${fmt(x.p)}</span>`
       + `<span class="num ov">${fmt(x.v)}${x.m ? `<em class="num" title="Ваши заявки на этой цене">${fmt(x.m)}${ICO.chevR}</em>` : ''}</span><span class="num os">${fmt(x.sum)}</span></div>`;
     return `<div class="sx-ob"><div class="obh"><span class="ot">Всего</span><span class="op">Цена</span><span class="ov">Объём</span><span class="os">Сумма</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}</div>`;
   }

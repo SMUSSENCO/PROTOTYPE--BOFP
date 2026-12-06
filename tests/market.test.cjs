@@ -204,6 +204,16 @@ async function check(name, fn) {
     assert.match(await po.textContent('#sxBot .mb-top'), /Работает/);
   });
 
+  await check('the bot\'s orders are marked «M» in the book', async () => {
+    await po.click('#sxBot [data-botclose]');
+    await po.evaluate(c => window.Stocks.openCard(c), CLUB); await po.click('#sxCard [data-dtab="book"]');
+    await po.evaluate(() => window.Stocks.load(true)); await po.waitForTimeout(300);
+    const marked = await po.$$eval('#sxCard .obr', rs => rs.filter(r => r.querySelector('.mmk')).map(r => +r.dataset.p));
+    const mmPrices = sql(`select distinct price from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and status = 'open'`).split('\n').map(Number);
+    assert.ok(marked.length > 0 && marked.every(p => mmPrices.includes(p)), `marked ${marked} vs bot ${mmPrices}`);
+    await po.click('#sxCard [data-cclose]'); await po.click('#stocks [data-bot]'); await po.waitForSelector('#sxBot [data-botsw]');
+  });
+
   await check('top-3 stocks: the bot quotes a 0.10 % spread (± 1 coin) around P_mid', async () => {
     const r = sql(`select s.p_mid || '|' || (select min(price) from orders o where o.account_id = '${acc('mm')}' and o.instrument_id = s.club_id and side = 'sell' and status = 'open') || '|' || (select max(price) from orders o where o.account_id = '${acc('mm')}' and o.instrument_id = s.club_id and side = 'buy' and status = 'open') from mm.state s where rank = 1`).split('|').map(Number);
     const [mid, ask, bid] = r;
@@ -217,9 +227,12 @@ async function check(name, fn) {
     sql(`select place_order(${inst}, 'buy', 'market', ${below + 120}, null, '${acc('test-9')}')`);
     assert.equal(sql(`select count(*) from mm.queue where club_id = ${inst}`), '1', 'the trade queued the stock');
     tick();
+    assert.equal(sql(`select count(*) from mm.queue where club_id = ${inst}`), '1', 'the bot waits 0.5 s before answering');
+    await p1.waitForTimeout(600); tick();
     const m1 = +sql(`select p_mid from mm.state where club_id = ${inst}`);
     assert.ok(m1 > m0, `P_mid ${m0} → ${m1}`);
-    assert.equal(sql(`select detail->>'reason' from mm.log where club_id = ${inst} order by id desc limit 1`), 'test');
+    assert.equal(sql(`select detail->>'reason' from mm.log where club_id = ${inst} order by id desc limit 1`), 'trade');
+    assert.equal(sql(`select detail->'after'->>'buyer' from mm.log where club_id = ${inst} order by id desc limit 1`), 'test-9', 'the journal names the trade');
     assert.equal(sql(`select count(*) from trades where id > ${id0} and ((seller_id = '${acc('mm')}' and fee_seller <> 0) or (buyer_id = '${acc('mm')}' and fee_buyer <> 0))`), '0');
   });
 

@@ -62,8 +62,8 @@
   // one stock's book, 200 best levels per side (the server returns at most 1000 rows per request)
   const book = async id => {
     const [a, b] = await Promise.all([
-      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'sell').order('price', { ascending: true }).limit(200),
-      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'buy').order('price', { ascending: false }).limit(200),
+      client().from('order_book').select('side,price,qty,mm_qty').eq('instrument_id', id).eq('side', 'sell').order('price', { ascending: true }).limit(200),
+      client().from('order_book').select('side,price,qty,mm_qty').eq('instrument_id', id).eq('side', 'buy').order('price', { ascending: false }).limit(200),
     ].map(p => p.then(ok)));
     return a.concat(b);
   };
