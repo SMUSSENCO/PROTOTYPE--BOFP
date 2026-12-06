@@ -37,7 +37,8 @@ const num = s => +String(s).replace(/[^\d]/g, '');
 
   // the book as the screen shows it: asks (best first), bids (best first), spread line, your marks
   const book = () => page.evaluate(() => {
-    const rd = r => ({ p: +r.children[1].textContent.replace(/\D/g, ''), s: +r.lastElementChild.textContent.replace(/\D/g, ''), mine: r.classList.contains('mine'), tag: (r.querySelector('em') || {}).textContent || '' });
+    const rd = r => ({ p: +r.dataset.p, s: +r.dataset.s, sum: +r.dataset.sum, mine: r.classList.contains('mine'), tag: (r.querySelector('em') || {}).textContent || '',
+      shown: [...r.querySelectorAll('span')].map(e => e.firstChild ? e.firstChild.textContent.replace(/\D/g, '') : '') });
     const asks = [...document.querySelectorAll('#sxCard .sx-ob .obr.a')].map(rd).reverse();
     const bids = [...document.querySelectorAll('#sxCard .sx-ob .obr.b')].map(rd);
     return { asks, bids, spread: document.querySelector('#sxCard .sx-ob .obm').textContent };
@@ -99,7 +100,7 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await trade('sell', 'limit', 2, p);
     await tab('book'); const b1 = await book();
     assert.equal(b1.asks[0].p, p); assert.equal(b1.asks[0].s, 2);
-    assert.ok(b1.asks[0].mine && b1.asks[0].tag.includes('2'), 'your order is tagged');
+    assert.ok(b1.asks[0].mine && b1.asks[0].tag === '2', 'your order is tagged');
     assert.equal(num(b1.spread.split('·')[0]), p - bid0, b1.spread);
   });
 
@@ -155,6 +156,28 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     });
     assert.ok(await pulled, 'refresh event fired');
     assert.ok((await page.textContent('body')).includes('Котировки обновлены'));
+  });
+
+  await check('book columns: Всего = price × volume, Сумма adds volumes up from the best price on each side', async () => {
+    await tab('book'); const b = await book();
+    for (const side of [b.asks, b.bids]) {
+      let t = 0;
+      for (const x of side) {
+        t += x.s; assert.equal(x.sum, t, `running sum at ${x.p}`);
+        assert.deepEqual(x.shown.map(Number), [x.p * x.s, x.p, x.s, x.sum], `cells at ${x.p}`);
+      }
+    }
+    assert.deepEqual(await page.$$eval('#sxCard .sx-ob .obh span', e => e.map(x => x.textContent)), ['Всего', 'Цена', 'Объём', 'Сумма']);
+  });
+
+  await check('your order shows as a pill with your quantity next to the level volume and opens the order', async () => {
+    const b0 = await book(); const p = b0.bids[0].p - 2;
+    await trade('buy', 'limit', 3, p);
+    await tab('book'); const lv = (await book()).bids.find(x => x.p === p);
+    assert.ok(lv && lv.mine && lv.tag === '3', JSON.stringify(lv));
+    await page.click(`#sxCard .obr.mine[data-p="${p}"] em`);
+    assert.match(await page.textContent('#sxOrder'), /Покупка[\s\S]*3/);
+    await page.click('#sxOrder [data-ocancel]'); await page.click('#sxOrder [data-oclose]');
   });
 
   await check('no script errors', async () => assert.deepEqual(errors, []));

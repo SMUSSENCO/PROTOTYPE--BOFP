@@ -19,6 +19,7 @@
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    chevR: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>',
     chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
     globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>',
@@ -112,8 +113,8 @@
     if (BOOK[c.n]) return BOOK[c.n];
     const half = Math.max(1, Math.round(c.p * c.sp / 100 / 2)), step = Math.max(1, Math.round(c.p * 0.0015)), r = rng('ob' + c.n);
     return (BOOK[c.n] = {
-      ask: Array.from({ length: 9 }, (_, i) => ({ p: c.p + half + i * step, s: 1 + Math.floor(r() * 40) })),
-      bid: Array.from({ length: 9 }, (_, i) => ({ p: c.p - half - i * step, s: 1 + Math.floor(r() * 40) })),
+      ask: Array.from({ length: 12 }, (_, i) => ({ p: c.p + half + i * step, s: 1 + Math.floor(r() * 40) })),
+      bid: Array.from({ length: 12 }, (_, i) => ({ p: c.p - half - i * step, s: 1 + Math.floor(r() * 40) })),
     });
   };
   const live = o => o.st === 'active' && o.qty > o.done;
@@ -327,13 +328,17 @@
     ct.classList.toggle('low', top < 55);
     wrap.querySelectorAll('.vols i').forEach((b, k) => b.classList.toggle('on', k === i));
   }
+  // columns: Всего (coins at the level), Цена, Объём (shares at the level, your part tagged), Сумма (shares
+  // added up from the best price outwards: how many you must buy or sell to move the price to this level)
   function bookHTML(c) {
-    const qt = quotes(c), asks = levels(c, 'ask').slice(0, 7).reverse(), bids = levels(c, 'bid').slice(0, 7);
-    const mx = Math.max(1, ...asks.map(x => x.s + x.m), ...bids.map(x => x.s + x.m));
-    // your own orders are counted in the level and marked with a yellow tag
-    const row = (x, cls) => `<div class="obr ${cls}${x.m ? ' mine' : ''}"${x.m ? ` data-ord="${x.ids[0]}"` : ''}><i style="width:${(x.s + x.m) / mx * 100}%"></i><span class="num">${fmt(x.p)}</span>${x.m ? `<em class="num" title="Ваши заявки">Ваша ${fmt(x.m)}</em>` : ''}<span class="num">${fmt(x.s + x.m)}</span></div>`;
-    const mine = ORDERS.filter(o => o.club === c.n && live(o)).length;
-    return `<div class="sx-ob"><div class="obh"><span>Цена</span><span>Объём</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}${mine ? `<p class="obn"><i></i>Ваши заявки в стакане: ${mine}. Нажмите на строку, чтобы открыть заявку</p>` : ''}</div>`;
+    const qt = quotes(c), cum = side => { let t = 0; return levels(c, side).slice(0, 10).map(x => ({ ...x, v: x.s + x.m, sum: (t += x.s + x.m) })); };
+    const asks = cum('ask').reverse(), bids = cum('bid');
+    const mx = Math.max(1, ...asks.map(x => x.sum), ...bids.map(x => x.sum));
+    const row = (x, cls) => `<div class="obr ${cls}${x.m ? ' mine' : ''}" data-p="${x.p}" data-s="${x.v}" data-sum="${x.sum}"${x.m ? ` data-ord="${x.ids[0]}"` : ''}><i style="width:${x.sum / mx * 100}%"></i>`
+      + `<span class="num ot">${fmt(x.p * x.v)}</span><span class="num op">${fmt(x.p)}</span>`
+      + `<span class="num ov">${fmt(x.v)}${x.m ? `<em class="num" title="Ваши заявки на этой цене">${fmt(x.m)}${ICO.chevR}</em>` : ''}</span><span class="num os">${fmt(x.sum)}</span></div>`;
+    return `<div class="sx-ob"><div class="obh"><span class="ot">Всего</span><span class="op">Цена</span><span class="ov">Объём</span><span class="os">Сумма</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}
+      <p class="obn">Всего — сумма в коинах на уровне цены. Объём — акций по этой цене, <em class="num">N</em> — из них Ваши, нажмите, чтобы открыть заявку. Сумма — акций нарастающим итогом от лучшей цены.</p></div>`;
   }
   function tradesHTML(c) {
     const r = rng('tr' + c.n); let t = Date.parse(`${TODAY}T21:10:00+03:00`), prev = c.p;
