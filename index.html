@@ -20,6 +20,7 @@ fetch('index.html').then(r => r.text()).then(html => {
   }
   for (const s of doc.querySelectorAll('script')) {
     const n = document.createElement('script');
+    n.async = false; // keep the page's order: the server client before the screens
     if (s.src) n.src = s.getAttribute('src'); else n.textContent = s.textContent;
     document.body.appendChild(n);
   }

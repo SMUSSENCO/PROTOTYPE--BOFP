@@ -1,12 +1,17 @@
-// Market checker: places real orders through the UI and checks the order book, the spread,
-// your marked orders, cancelling, typed price/quantity and pull to refresh. Run: npm run test:market
+// Server market checker. The page talks to a local copy of the market server (same database, same API),
+// orders are placed through the UI as test accounts, and every result is checked in the database itself.
+// Run: npm run test:market  (needs the local server, see tests/market-local/server.cjs)
 const { chromium } = require('playwright');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert/strict');
+const market = require('./market-local/server.cjs');
 
 const ROOT = path.join(__dirname, '..', 'prototype', 'tournaments');
+const SUPA = 'https://amlgbsztwdfilmcrqsoz.supabase.co';
+const CDN = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+const UMD = process.env.SUPABASE_UMD || require.resolve('@supabase/supabase-js/dist/umd/supabase.js', { paths: [process.env.SUPABASE_JS_DIR || __dirname] });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp' };
 const wrap = b => `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>${b}</body></html>`;
 const serve = () => new Promise(res => {
@@ -23,168 +28,174 @@ const results = [];
 async function check(name, fn) {
   try { await fn(); results.push(['ok', name]); } catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); }
 }
-const num = s => +String(s).replace(/[^\d]/g, '');
 
 (async () => {
-  const srv = await serve();
+  const srv = await serve(), api = await market.start({ copy: true }), sql = api.sql;
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  const page = await ctx.newPage(); page.setDefaultTimeout(4000);
-  const errors = []; page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://localhost:${srv.address().port}/?notour`);
-  await page.waitForFunction(() => window.Stocks);
-  await page.click('#tabbar [data-tab="wallet"]');
+  const errors = [];
+  const CLUB = 'Real Madrid';
+  const inst = +sql(`select id from clubs where name = '${CLUB}'`);
+  const acc = login => sql(`select id from accounts where login = '${login}'`);
+  const wallet = login => sql(`select available || '|' || locked from wallets where account_id = '${acc(login)}'`).split('|').map(Number);
+  const held = login => { const r = sql(`select qty || '|' || reserved from holdings where account_id = '${acc(login)}' and instrument_id = ${inst}`); return r ? r.split('|').map(Number) : [0, 0]; };
+  const bookDb = side => sql(`select price || ':' || qty from order_book where instrument_id = ${inst} and side = '${side}' order by price ${side === 'buy' ? 'desc' : 'asc'} limit 10`).split('\n').filter(Boolean).map(x => x.split(':').map(Number));
+  const tradesDb = () => +sql(`select count(*) from trades`);
+  const lastTrade = () => +sql('select coalesce(max(id), 0) from trades');
 
-  // the book as the screen shows it: asks (best first), bids (best first), spread line, your marks
-  const book = () => page.evaluate(() => {
-    const rd = r => ({ p: +r.dataset.p, s: +r.dataset.s, sum: +r.dataset.sum, mine: r.classList.contains('mine'), tag: (r.querySelector('em') || {}).textContent || '',
-      shown: [...r.querySelectorAll('span')].map(e => e.firstChild ? e.firstChild.textContent.replace(/\D/g, '') : '') });
-    const asks = [...document.querySelectorAll('#sxCard .sx-ob .obr.a')].map(rd).reverse();
-    const bids = [...document.querySelectorAll('#sxCard .sx-ob .obr.b')].map(rd);
-    return { asks, bids, spread: document.querySelector('#sxCard .sx-ob .obm').textContent };
+  // one browser page per test account; the account is the one picked in the switcher
+  async function open(login) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await ctx.addInitScript(l => { try { localStorage.setItem('bofp-account', l); } catch (e) { /* */ } }, login);
+    await ctx.route(`${SUPA}/**`, async route => {
+      const r = route.request(), url = r.url().replace(SUPA, api.url);
+      const resp = await fetch(url, { method: r.method(), headers: r.headers(), body: ['GET', 'HEAD'].includes(r.method()) ? undefined : r.postDataBuffer() });
+      await route.fulfill({ status: resp.status, headers: Object.fromEntries(resp.headers), body: Buffer.from(await resp.arrayBuffer()) });
+    });
+    await ctx.route(CDN, route => route.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(UMD) }));
+    const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+    page.on('pageerror', e => errors.push(`${login}: ${e.message}`));
+    await page.goto(`http://localhost:${srv.address().port}/?notour`);
+    await page.waitForFunction(() => window.Stocks);
+    await page.click('#tabbar [data-tab="wallet"]');
+    await page.waitForFunction(() => window.Stocks.status() === 'live');
+    return page;
+  }
+  const book = page => page.evaluate(() => {
+    const rd = r => ({ p: +r.dataset.p, s: +r.dataset.s, mine: r.classList.contains('mine'), tag: (r.querySelector('em') || {}).textContent || '' });
+    return { asks: [...document.querySelectorAll('#sxCard .sx-ob .obr.a')].map(rd).reverse(), bids: [...document.querySelectorAll('#sxCard .sx-ob .obr.b')].map(rd), spread: document.querySelector('#sxCard .sx-ob .obm').textContent };
   });
-  const trade = async (side, type, n, price) => {
+  const card = async page => { await page.evaluate(c => window.Stocks.openCard(c), CLUB); await page.waitForSelector('#sxCard .sx-ob'); };
+  const trade = async (page, side, type, n, price) => {
     await page.click(`#sxCard [data-trade="${side}"]`);
     if (type === 'limit') await page.click('#sxTrade [data-ttype="limit"]');
     await page.fill('#sxTrade [data-tin="n"]', String(n));
     if (price != null) await page.fill('#sxTrade [data-tin="price"]', String(price));
     await page.click('#sxTrade [data-tgo]');
-    await page.waitForTimeout(100);
+    await page.waitForFunction(() => !document.querySelector('#sxTrade').classList.contains('show'));
+    await page.waitForTimeout(300);
   };
-  const tab = t => page.click(`#sxCard [data-dtab="${t}"]`);
-  const CLUB = 'Барселона'; // you hold 388 shares of it
+  const tab = (page, t) => page.click(`#sxCard [data-dtab="${t}"]`);
 
-  await check('a stock opens on the order book tab', async () => {
-    await page.evaluate(c => window.Stocks.openCard(c), CLUB);
-    assert.equal(await page.getAttribute('#sxCard [data-dtab="book"]', 'aria-selected'), 'true');
-    assert.ok(await page.isVisible('#sxCard .sx-ob'));
+  const p1 = await open('test-1');
+  let w0, ask0, bid0;
+
+  await check('the market comes from the server: 28 stocks, English names, balance of test-1', async () => {
+    assert.match(await p1.textContent('#stocks .sx-banner'), /Сервер · test-1/);
+    await p1.click('[data-tab2="market"]'); await p1.click('[data-mkt="stocks"]');
+    assert.equal(await p1.locator('#stocks .sx-row').count(), 28);
+    assert.ok(await p1.locator('#stocks .sx-row[data-club="Real Madrid"]').count());
+    w0 = wallet('test-1');
+    assert.equal(+(await p1.textContent('#stocks .balance span')).replace(/\D/g, ''), Math.round(w0[0] / 100), 'balance in whole coins');
   });
 
-  await check('no paying with activity tokens in the trade sheet', async () => {
-    await page.click('#sxCard [data-trade="buy"]');
-    assert.equal(await page.locator('#sxTrade [data-pay]').count(), 0);
-    assert.ok(!(await page.textContent('#sxTrade')).includes('Жетон'));
-    await page.click('#sxTrade [data-tclose]');
+  await check('the order book on screen is the server book; test-1\'s own orders are tagged', async () => {
+    await card(p1);
+    const b = await book(p1), a = bookDb('sell'), d = bookDb('buy');
+    assert.deepEqual(b.asks.map(x => [x.p, x.s]), a); assert.deepEqual(b.bids.map(x => [x.p, x.s]), d);
+    const mine = sql(`select count(*) from orders where account_id = '${acc('test-1')}' and instrument_id = ${inst} and status in ('open','partial')`);
+    assert.equal(b.asks.concat(b.bids).filter(x => x.mine).length > 0, +mine > 0);
+    ask0 = a[0][0]; bid0 = d[0][0];
   });
 
-  await check('quantity and limit price can be typed; only digits are kept', async () => {
-    await page.click('#sxCard [data-trade="sell"]');
-    await page.click('#sxTrade [data-ttype="limit"]');
-    await page.fill('#sxTrade [data-tin="price"]', '15a0 7');
-    assert.equal(await page.inputValue('#sxTrade [data-tin="price"]'), '1507');
-    await page.fill('#sxTrade [data-tin="n"]', '3');
-    assert.ok((await page.textContent('#sxTrade [data-tgo]')).includes('3 акц.'));
-    await page.click('#sxTrade [data-tp="1"]');
-    assert.equal(await page.inputValue('#sxTrade [data-tin="price"]'), '1508', 'price step is 1 coin');
-    await page.click('#sxTrade [data-tclose]');
+  await check('market buy of 2 shares: the server records the trade, takes the ask, pays coins + 0.5%, and it survives a reload', async () => {
+    const t0 = tradesDb(), id0 = lastTrade(), k0 = wallet('kubyshka')[0], [q0] = held('test-1'), a0 = bookDb('sell')[0];
+    await trade(p1, 'buy', 'market', 2);
+    assert.equal(tradesDb(), t0 + (a0[1] >= 2 ? 1 : 2), 'trade rows on the server');
+    assert.equal(held('test-1')[0], q0 + 2, 'shares on the server');
+    const cost = sql(`select sum(price * qty * 100 + fee_buyer) from trades where id > ${id0} and buyer_id = '${acc('test-1')}'`);
+    assert.equal(wallet('test-1')[0], w0[0] - +cost, 'coins on the server');
+    assert.equal(wallet('kubyshka')[0] - k0, +sql(`select sum(fee_buyer + fee_seller) from trades where id > ${id0}`), 'both fees to КУБЫШКА');
+    await p1.reload(); await p1.waitForFunction(() => window.Stocks); await p1.click('#tabbar [data-tab="wallet"]'); await p1.waitForFunction(() => window.Stocks.status() === 'live');
+    await card(p1); await tab(p1, 'trades');
+    assert.equal(+(await p1.locator('#sxCard .trr').first().locator('span').nth(1).textContent()), a0[1] >= 2 ? 2 : a0[1], 'the trade is listed after reload');
   });
 
-  await check('market sell of 1 share takes 1 from the best bid; the trade is listed', async () => {
-    await tab('book'); const b0 = await book();
-    await trade('sell', 'market', 1);
-    await tab('book'); const b1 = await book();
-    const was = b0.bids[0];
-    const now = b1.bids.find(x => x.p === was.p);
-    if (was.s === 1) assert.ok(!now, 'emptied level disappears'); else assert.equal(now.s, was.s - 1);
-    await tab('trades');
-    const first = await page.textContent('#sxCard .trr');
-    assert.ok(first.includes(was.p.toLocaleString('ru-RU').replace(/\s/g, ' ')) || num(first).toString().endsWith(String(was.p)), first);
+  await check('market sell of 1 share takes 1 from the best bid on the server', async () => {
+    await tab(p1, 'book'); const d0 = bookDb('buy')[0];
+    await trade(p1, 'sell', 'market', 1);
+    const now = bookDb('buy').find(x => x[0] === d0[0]);
+    if (d0[1] === 1) assert.ok(!now); else assert.equal(now[1], d0[1] - 1);
+    await tab(p1, 'book'); const b = await book(p1);
+    assert.deepEqual(b.bids.map(x => [x.p, x.s]), bookDb('buy'), 'screen follows the server');
   });
 
-  let ask0, bid0;
-  await check('a sell limit inside the spread becomes the best ask, is marked, and the spread narrows', async () => {
-    await tab('book'); const b0 = await book();
-    ask0 = b0.asks[0].p; bid0 = b0.bids[0].p;
-    assert.ok(ask0 - bid0 >= 2, `spread is wide enough to test (${bid0}…${ask0})`);
-    const p = ask0 - 1;
-    await trade('sell', 'limit', 2, p);
-    await tab('book'); const b1 = await book();
-    assert.equal(b1.asks[0].p, p); assert.equal(b1.asks[0].s, 2);
-    assert.ok(b1.asks[0].mine && b1.asks[0].tag === '2', 'your order is tagged');
-    assert.equal(num(b1.spread.split('·')[0]), p - bid0, b1.spread);
+  let sellId;
+  await check('sell limit inside the spread: open on the server for test-1, best ask, tagged, spread narrows', async () => {
+    const a = bookDb('sell')[0][0], d = bookDb('buy')[0][0];
+    assert.ok(a - d >= 2, `spread ${d}…${a}`);
+    await trade(p1, 'sell', 'limit', 1, a - 1);
+    sellId = +sql(`select id from orders where account_id = '${acc('test-1')}' and status = 'open' and price = ${a - 1} order by id desc limit 1`);
+    assert.ok(sellId, 'order on the server');
+    assert.deepEqual(held('test-1').slice(1), [1 + +sql(`select coalesce(sum(qty - filled),0) - 1 from orders where account_id = '${acc('test-1')}' and instrument_id = ${inst} and side = 'sell' and status in ('open','partial')`)], 'share reserved');
+    await tab(p1, 'book'); const b = await book(p1);
+    assert.equal(b.asks[0].p, a - 1); assert.ok(b.asks[0].mine && b.asks[0].tag === '1');
+    const sp = +(b.spread.split('·')[0]).replace(/\D/g, '');
+    assert.equal(sp, a - 1 - d);
   });
 
-  await check('a buy limit inside the spread becomes the best bid and narrows the spread again', async () => {
-    const b0 = await book(); const p = b0.bids[0].p + 1;
-    if (p >= b0.asks[0].p) return; // spread is already 1 coin
-    await trade('buy', 'limit', 4, p);
-    await tab('book'); const b1 = await book();
-    assert.equal(b1.bids[0].p, p); assert.ok(b1.bids[0].mine);
-    assert.equal(num(b1.spread.split('·')[0]), b1.asks[0].p - p);
+  const p2 = await open('test-2');
+  await check('test-2 sees test-1\'s order in the book (not tagged) and buys it: a trade between the two accounts', async () => {
+    await card(p2); const b = await book(p2);
+    const lv = b.asks[0]; assert.ok(lv && !lv.mine, 'not tagged for test-2');
+    const [q1] = held('test-1');
+    await trade(p2, 'buy', 'market', 1);
+    assert.equal(sql(`select status from orders where id = ${sellId}`), 'filled');
+    assert.equal(held('test-1')[0], q1 - 1);
+    assert.equal(sql(`select (select login from accounts where id = buyer_id) || '>' || (select login from accounts where id = seller_id) from trades where sell_order_id = ${sellId}`), 'test-2>test-1');
   });
 
-  await check('a crossing buy limit trades at once against the ask (self-trade allowed)', async () => {
-    const b0 = await book(), a = b0.asks[0];
-    await trade('buy', 'limit', 1, a.p);
-    await tab('book'); const b1 = await book();
-    const lv = b1.asks.find(x => x.p === a.p);
-    if (a.s === 1) assert.ok(!lv); else assert.equal(lv.s, a.s - 1);
+  await check('buy limit by test-2 is locked on the server; cancelling through the UI releases it', async () => {
+    const d = bookDb('buy')[0][0], [a0, l0] = wallet('test-2');
+    await trade(p2, 'buy', 'limit', 3, d + 1);
+    const id = +sql(`select id from orders where account_id = '${acc('test-2')}' and status = 'open' and price = ${d + 1}`);
+    const lock = (d + 1) * 3 * 100 + Math.ceil((d + 1) * 3 / 2);
+    assert.deepEqual(wallet('test-2'), [a0 - lock, l0 + lock]);
+    await p1.evaluate(() => window.Stocks.load(true)); await tab(p1, 'book');
+    assert.equal((await book(p1)).bids[0].p, d + 1, 'test-1 sees the new best bid after refresh');
+    await tab(p2, 'orders');
+    await p2.click(`#sxCard .sx-ord[data-ord="${id}"]`); await p2.click('#sxOrder [data-ocancel]');
+    await p2.waitForTimeout(400); await p2.click('#sxOrder [data-oclose]');
+    assert.equal(sql(`select status from orders where id = ${id}`), 'cancelled');
+    assert.deepEqual(wallet('test-2'), [a0, l0]);
   });
 
-  await check('your open orders are listed and can be cancelled; the book drops them and the spread widens back', async () => {
-    await tab('orders');
-    const ids = await page.$$eval('#sxCard .sx-ord', els => els.filter(e => e.classList.contains('active')).map(e => +e.dataset.ord));
-    assert.ok(ids.length >= 1, 'open orders shown on the stock');
-    for (const id of ids) {
-      await page.evaluate(i => window.Stocks.openOrder(i), id);
-      await page.click('#sxOrder [data-ocancel]');
-      await page.click('#sxOrder [data-oclose]');
-    }
-    await tab('book'); const b = await book();
-    assert.ok(!b.asks.concat(b.bids).some(x => x.mine), 'no marked levels after cancelling');
-    assert.equal(b.asks[0].p, ask0); assert.equal(b.bids[0].p, bid0);
-  });
-
-  await check('a market buy bigger than the best ask walks to the next levels', async () => {
-    const b0 = await book(), n = b0.asks[0].s + 1;
-    await trade('buy', 'market', n);
-    await tab('book'); const b1 = await book();
-    assert.equal(b1.asks[0].p, b0.asks[1].p); assert.equal(b1.asks[0].s, b0.asks[1].s - 1);
-  });
-
-  await check('pull down from the top refreshes the screen', async () => {
-    const pulled = page.evaluate(() => new Promise(res => {
-      document.addEventListener('bofp:refresh', () => res(true), { once: true }); setTimeout(() => res(false), 2000);
-    }));
-    await page.evaluate(() => {
+  await check('pull to refresh reads new orders from the server', async () => {
+    sql(`select place_order(${inst}, 'buy', 'limit', 7, ${bookDb('buy')[0][0]}, '${acc('test-5')}')`); // another account, straight on the server
+    await p1.evaluate(() => {
       const el = document.querySelector('#sxCardBody'); el.scrollTop = 0;
-      const r = el.getBoundingClientRect(), x = r.left + 40, y = r.top + 20;
-      const t = yy => new Touch({ identifier: 1, target: el, clientX: x, clientY: yy });
+      const r = el.getBoundingClientRect(), x = r.left + 40, y = r.top + 20, t = yy => new Touch({ identifier: 1, target: el, clientX: x, clientY: yy });
       el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(y)] }));
       for (let i = 1; i <= 10; i++) el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [t(y + i * 25)] }));
       el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }));
     });
-    assert.ok(await pulled, 'refresh event fired');
-    assert.ok((await page.textContent('body')).includes('Котировки обновлены'));
+    await p1.waitForTimeout(800); await tab(p1, 'book');
+    assert.deepEqual((await book(p1)).bids.map(x => [x.p, x.s]), bookDb('buy'));
   });
 
-  await check('book columns: Всего = price × volume, Сумма adds volumes up from the best price on each side', async () => {
-    await tab('book'); const b = await book();
-    for (const side of [b.asks, b.bids]) {
-      let t = 0;
-      for (const x of side) {
-        t += x.s; assert.equal(x.sum, t, `running sum at ${x.p}`);
-        assert.deepEqual(x.shown.map(Number), [x.p * x.s, x.p, x.s, x.sum], `cells at ${x.p}`);
-      }
-    }
-    assert.deepEqual(await page.$$eval('#sxCard .sx-ob .obh span', e => e.map(x => x.textContent)), ['Всего', 'Цена', 'Объём', 'Сумма']);
+  await check('the server rejects what the account cannot pay or deliver, and the page says why', async () => {
+    const t0 = tradesDb();
+    await p2.click('#sxCard [data-trade="sell"]'); await p2.click('#sxTrade [data-ttype="limit"]');
+    await p2.fill('#sxTrade [data-tin="n"]', String(held('test-2')[0] - held('test-2')[1] + 1));
+    assert.ok(await p2.isDisabled('#sxTrade [data-tgo]'), 'selling more than the free shares is blocked');
+    assert.match(await p2.textContent('#sxTrade'), /Недостаточно свободных акций/);
+    await p2.click('#sxTrade [data-tclose]');
+    let err = ''; try { sql(`select place_order(${inst}, 'buy', 'limit', 100000, 99999, '${acc('test-3')}')`); } catch (e) { err = e.message; }
+    assert.match(err, /not enough coins/); assert.equal(tradesDb(), t0);
   });
 
-  await check('your order shows as a pill with your quantity next to the level volume and opens the order', async () => {
-    const b0 = await book(); const p = b0.bids[0].p - 2;
-    await trade('buy', 'limit', 3, p);
-    await tab('book'); const lv = (await book()).bids.find(x => x.p === p);
-    assert.ok(lv && lv.mine && lv.tag === '3', JSON.stringify(lv));
-    await page.click(`#sxCard .obr.mine[data-p="${p}"] em`);
-    assert.match(await page.textContent('#sxOrder'), /Покупка[\s\S]*3/);
-    await page.click('#sxOrder [data-ocancel]'); await page.click('#sxOrder [data-oclose]');
+  await check('server books balance: wallets = ledger, reserved = open sells, locked = open buys, money and shares conserved', async () => {
+    assert.equal(sql(`select count(*) from wallets w where (select coalesce(sum(delta_available),0) from ledger l where l.account_id=w.account_id)<>w.available or (select coalesce(sum(delta_locked),0) from ledger l where l.account_id=w.account_id)<>w.locked`), '0');
+    assert.equal(sql(`select count(*) from holdings h where reserved <> coalesce((select sum(qty-filled) from orders o where o.account_id=h.account_id and o.instrument_id=h.instrument_id and o.side='sell' and o.type='limit' and o.status in ('open','partial')),0)`), '0');
+    assert.equal(sql(`select count(*) from wallets where locked <> coalesce((select sum(locked) from orders o where o.account_id=wallets.account_id and status in ('open','partial')),0)`), '0');
+    assert.equal(sql('select sum(available + locked) from wallets'), '495000000000');
+    assert.equal(sql('select sum(qty) from holdings'), '558309');
   });
 
   await check('no script errors', async () => assert.deepEqual(errors, []));
 
-  await browser.close(); srv.close();
+  await browser.close(); srv.close(); await api.stop();
   for (const [s, n, m] of results) console.log(`${s === 'ok' ? '✓' : '✗'} ${n}${m ? ` — ${m}` : ''}`);
   const bad = results.filter(r => r[0] !== 'ok').length;
-  console.log(`\n${results.length - bad}/${results.length} market checks passed`);
+  console.log(`\n${results.length - bad}/${results.length} server market checks passed`);
   process.exit(bad ? 1 : 0);
 })();

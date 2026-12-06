@@ -1199,6 +1199,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 #ptr.back{transition:transform .25s,opacity .25s}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 .scroll,.tn-scroll,.sr-res,.sx-scroll,.sx-cb{overscroll-behavior-y:contain}
+.sx-banner{display:flex;align-items:center;gap:6px;margin:0 var(--gutter) 6px;padding:6px 10px;border-radius:10px;font-size:11.5px;color:var(--text-2);background:var(--fill-1)}
+.sx-banner.ok i{width:7px;height:7px;border-radius:50%;background:var(--up);box-shadow:0 0 6px var(--up);flex:none}
+.sx-banner.err{color:var(--dn);background:color-mix(in srgb,var(--dn) 12%,transparent)}
+.sx-banner.err button{margin-left:auto;padding:4px 10px;border-radius:8px;background:var(--fill-3);color:var(--text);font-weight:700;font-size:12px}
+.sx-banner.demo{color:#F5C542}
+.sx-go.busy{opacity:.6}
 </style>
 
 <div class="ambient" aria-hidden="true">
@@ -1253,6 +1259,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 
 <script src="app.js"></script>
 <script src="tour.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="market-api.js"></script>
 <script src="stocks.js"></script>
 <script src="tournament.js"></script>
 <script src="search.js"></script>

@@ -46,7 +46,7 @@ async function check(name, fn) {
     page.on('console', m => m.type() === 'error' && (m.location().url || '').startsWith(url) && errors.push(m.text()));
     page.on('requestfailed', r => r.url().startsWith(url) && errors.push(`${r.url()} ${r.failure().errorText}`));
     page.on('response', r => r.url().startsWith(url) && r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
-    await page.goto(url + '?notour');
+    await page.goto(url + '?notour&demo');
     await page.waitForSelector('.t');
     await page.evaluate(() => document.fonts.ready);
     const box = sel => page.locator(sel).first().boundingBox();

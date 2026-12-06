@@ -14,6 +14,18 @@ Applied 2026-12-05: both migrations, the seed (all 28 headers checked against th
 
 Order of application: migrations → `seed.sql` → `seed-auth.local.sql`.
 
+2026-12-06: `20261206000003_book_to_test_accounts.sql` — the generated holders' 571 resting orders moved to
+test-1 … test-30 (round robin): buy orders lock the test account's coins, sell orders carry their reserved shares.
+The market maker's and the owner's orders stayed.
+
+The prototype trades on this server (`prototype/tournaments/market-api.js`): every order, trade and cancel is a call
+to `place_order` / `cancel_orders` as the signed-in account; the screens re-read the server every 5 s and on pull-down.
+`?demo` in the address runs the old in-browser demo instead (UI checks only).
+
+Checks: `npm run test:market` places orders through the UI against a local copy of this server
+(`tests/market-local/`: Postgres with the migrations + seed + `prepare.sql`, PostgREST in `POSTGREST`,
+supabase-js in `SUPABASE_JS_DIR`) and checks every result in the database.
+
 Rules built in: price step 1 coin, whole shares, money in hundredths of a coin; buy/sell, market/limit;
 limit orders rest until cancelled; best price first, then the oldest order; trades at the resting order's price;
 self-trades allowed; 0.5% fee from the buyer and from the seller, both to «КУБЫШКА»;

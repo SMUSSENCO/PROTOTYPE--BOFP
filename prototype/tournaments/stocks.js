@@ -83,13 +83,14 @@
     quarter: { t: 'Квартальные дивиденды', sub: '13 недель', rows: [['Барселона', 3, 36, 64020, 'Ла Лига, места 1–4', 5.5], ['Ливерпуль', 2, 20, 31180, 'АПЛ, места 1–4', 6.0], ['Челси', 1, 15, 13510, 'АПЛ, места 5–8', 4.4]] },
     year: { t: 'Годовые дивиденды', sub: 'Сезон 2024/25', rows: [['Барселона', 5, 120, 236420, 'Чемпион Ла Лиги', 12.0], ['Ливерпуль', 4, 80, 112440, 'Чемпион АПЛ', 10.0], ['Лацио', 0, 30, 8760, 'Серия А, места 1–4', 6.5]] },
   };
-  const watch = new Set(['Реал Мадрид', 'Бавария']);
+  let watch = new Set(['Реал Мадрид', 'Бавария']);
 
   /* ---------- generated market details (deterministic per club) ---------- */
   const NICKS = ['Smussenko', 'GoldenBoot', 'KaspianWolf', 'Tengri', 'Nomad_77', 'AltaiBear', 'Aruzhan', 'BigAsh', 'Dimash_K', 'Zhenis', 'Saryarka', 'IrtyshFox',
     'Kokshe', 'PamirHawk', 'Bayterek', 'SteppeKing', 'AlmatyRider', 'Turan', 'Khan_Tengri', 'Oxus', 'Burabay', 'EmbaStar', 'Silk_Road', 'Balkhash', 'Ishim',
     'Tobol', 'Zhetysu', 'Aral', 'Medeu', 'Shymbulak', 'Kazygurt', 'Akmola', 'Atyrau', 'Taraz', 'Orda', 'Kulager', 'Baiga', 'Tulpar', 'Sunkar', 'Berkut'];
   const holders = club => {
+    if (STATUS !== 'demo') { const c = CLUB[club], list = (HOLD[club] || []).map(x => ({ nick: x.display_name, team: '', pct: +x.pct, qty: x.qty, ch: 0, pos: x.pos, val: x.qty * c.p })); return { total: c.held || 0, list }; }
     const c = CLUB[club], r = rng('holders' + club), total = Math.round(8000 + r() * 30000);
     const teams = (typeof BOFP_TEAMS !== 'undefined' && BOFP_TEAMS.length ? BOFP_TEAMS : [{ name: 'Томск' }]).map(t => t.name);
     let share = 6 + r() * 2;
@@ -111,6 +112,7 @@
   const BOOK = {}, TRADES = {};
   const book = c => {
     if (BOOK[c.n]) return BOOK[c.n];
+    if (STATUS !== 'demo') return (BOOK[c.n] = { ask: [], bid: [] });
     const half = Math.max(1, Math.round(c.p * c.sp / 100 / 2)), step = Math.max(1, Math.round(c.p * 0.0015)), r = rng('ob' + c.n);
     return (BOOK[c.n] = {
       ask: Array.from({ length: 12 }, (_, i) => ({ p: c.p + half + i * step, s: 1 + Math.floor(r() * 40) })),
@@ -130,6 +132,7 @@
   const quotes = c => {
     const a = levels(c, 'ask')[0], b = levels(c, 'bid')[0];
     const bid = b ? b.p : c.p - 1, ask = a ? a.p : c.p + 1;
+    if (STATUS !== 'demo') return { bid, ask, high: c.hi || c.p, low: c.lo || c.p, vol: c.vol24 || 0 };
     return { bid, ask, high: Math.max(c.p, Math.round(c.p * (1 + Math.abs(c.d) / 200 + 0.002))), low: Math.min(c.p, Math.round(c.p * (1 - Math.abs(c.d) / 200 - 0.002))), vol: 20 + hash(c.n) % 160 };
   };
   // walk the opposite side up to n shares (and the limit price, if any); nothing is changed
@@ -162,6 +165,118 @@
     if (side === 'buy') { h.q += n; BALANCE -= Math.round(sum * (1 + FEE)); }
     else { h.q -= n; BALANCE += Math.round(sum * (1 - FEE)); if (!h.q) delete MINE[c.n]; }
   };
+
+  /* ---------- server mode: everything below comes from the market server (market-api.js) ----------
+     The demo engine above runs only with ?demo in the address (automatic UI checks). */
+  const DEMO = /[?&]demo\b/.test(location.search);
+  let STATUS = DEMO ? 'demo' : 'loading', LIVE = false, ERRMSG = '', LOADING = null, LAST = 0;
+  const HOLD = {}, CANDLES = {};
+  if (!DEMO) { CLUBS.length = 0; Object.keys(CLUB).forEach(k => delete CLUB[k]); Object.keys(MINE).forEach(k => delete MINE[k]); ORDERS.length = 0; BALANCE = 0; watch = new Set(['Real Madrid', 'Bayern Munich']); }
+  const mskDate = iso => new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+  const ST = { open: 'active', partial: 'active', filled: 'done', cancelled: 'cancelled' };
+
+  function apply(snap) {
+    Object.assign(CRESTS, Object.fromEntries(Object.entries(Market.CREST)));
+    const list = snap.quotes.map(x => {
+      const p = x.last || x.bid || x.ask || 0;
+      return { id: x.instrument_id, n: x.name, lg: x.league, r: x.uefa_rank || 99, p, d: +x.change24_pct || 0, sp: +x.spread_pct || 0, tr: x.trades24 || 0, tc: 0,
+        hi: x.high24 || p, lo: x.low24 || p, vol24: x.vol24 || 0, held: x.held || 0, warn: x.exclusion_warning };
+    });
+    const byId = Object.fromEntries(list.map(c => [c.id, c]));
+    CLUBS.splice(0, CLUBS.length, ...list);
+    Object.keys(CLUB).forEach(k => delete CLUB[k]); list.forEach(c => { CLUB[c.n] = c; });
+    const fl = {};
+    snap.fills.forEach(f => (fl[f.order_id] ||= []).push({ t: Date.parse(f.created_at), n: f.qty, p: f.price }));
+    ORDERS.splice(0, ORDERS.length, ...snap.orders.filter(o => byId[o.instrument_id]).map(o => {
+      const f = fl[o.id] || [], avg = f.length ? Math.round(f.reduce((a, x) => a + x.n * x.p, 0) / f.reduce((a, x) => a + x.n, 0)) : 0;
+      return { id: o.id, side: o.side, type: o.type, club: byId[o.instrument_id].n, price: o.price || avg, done: o.filled, qty: o.qty, st: ST[o.status], date: mskDate(o.created_at), fills: f };
+    }));
+    // the book from the server holds everyone's orders; your own part is drawn from your orders, the rest is "others"
+    Object.keys(BOOK).forEach(k => delete BOOK[k]);
+    list.forEach(c => { BOOK[c.n] = { ask: [], bid: [] }; });
+    const mine = {};
+    ORDERS.filter(o => o.st === 'active' && o.type !== 'market').forEach(o => { const k = `${o.club}|${o.side}|${o.price}`; mine[k] = (mine[k] || 0) + o.qty - o.done; });
+    snap.book.forEach(b => {
+      const c = byId[b.instrument_id]; if (!c) return;
+      const s = b.qty - (mine[`${c.n}|${b.side}|${b.price}`] || 0);
+      if (s > 0) BOOK[c.n][b.side === 'buy' ? 'bid' : 'ask'].push({ p: b.price, s });
+    });
+    Object.keys(MINE).forEach(k => delete MINE[k]);
+    snap.holdings.filter(h => h.qty > 0 && byId[h.instrument_id]).forEach(h => {
+      const c = byId[h.instrument_id], avg = h.avg_cost / 100;
+      MINE[c.n] = { q: h.qty, ch: avg ? Math.round((c.p - avg) / avg * 1000) / 10 : 0 };
+    });
+    BALANCE = snap.wallet.available / 100;
+    ACC = snap.account;
+  }
+  let ACC = null;
+  // one stock's trades and top-10 holders
+  async function loadClub(name) {
+    const c = CLUB[name]; if (!c) return;
+    const [tr, ho] = await Promise.all([Market.trades(c.id), Market.holders(c.id)]);
+    TRADES[name] = tr.map((x, i) => ({ t: Date.parse(x.created_at), s: x.qty, p: x.price, up: i + 1 < tr.length ? x.price >= tr[i + 1].price : true }));
+    HOLD[name] = ho;
+  }
+  const quiet = () => !S.trade && S.order == null && !S.sel && q('#sxMenu').hidden && !q('#sxModal').classList.contains('show') && !S.player;
+  // read everything again; redraw unless a sheet is open (then only the data changes)
+  function load(redraw = true) {
+    if (DEMO) return Promise.resolve();
+    if (LOADING) return LOADING;
+    LOADING = (async () => {
+      try {
+        apply(await Market.snapshot()); Object.keys(CANDLES).forEach(k => delete CANDLES[k]);
+        if (S.club) await loadClub(S.club);
+        STATUS = 'live'; LIVE = true; ERRMSG = ''; LAST = Date.now();
+      } catch (e) { STATUS = LIVE ? 'live' : 'error'; ERRMSG = Market.ru(e); if (LIVE) toast(`Нет связи с сервером: ${ERRMSG}`); }
+      if (q('#stocks') && !q('#stocks').hidden && (redraw || quiet())) {
+        keepScroll(render); if (S.club && CLUB[S.club]) keepScroll(detail, '#sxCard', '#sxCardBody');
+        if (S.trade) tradeFoot();
+      }
+    })().finally(() => { LOADING = null; });
+    return LOADING;
+  }
+  function banner() {
+    if (STATUS === 'demo') return '<p class="sx-banner demo">Демо-режим: сделки не уходят на сервер</p>';
+    if (STATUS === 'loading') return '<p class="sx-banner">Загрузка с сервера биржи…</p>';
+    if (STATUS === 'error') return `<p class="sx-banner err">Нет связи с сервером биржи: ${esc(ERRMSG)} <button data-retry>Повторить</button></p>`;
+    return `<p class="sx-banner ok"><i></i>Сервер · ${esc(ACC ? ACC.display_name : '')} · обновлено ${new Date(LAST).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' })}</p>`;
+  }
+  async function submitLive() {
+    const t = S.trade, c = CLUB[S.club], go = q('#sxTrade [data-tgo]');
+    if (go) { go.disabled = true; go.classList.add('busy'); }
+    try {
+      const r = await Market.place(c.id, t.side, t.type, t.n, t.price);
+      const verb = t.side === 'buy' ? 'Куплено' : 'Продано';
+      toast(t.type === 'market'
+        ? (r.filled === t.n ? `${verb} ${r.filled} акц. ${c.n}` : r.filled ? `${verb} ${r.filled} из ${t.n} акц.: больше встречных заявок нет` : 'Сделка не прошла: нет встречных заявок')
+        : r.status === 'filled' ? `Заявка #${r.order_id} исполнена сразу: ${r.filled} акц.`
+        : `Заявка #${r.order_id} на сервере, в стакане${r.filled ? `, сразу исполнено ${r.filled} акц.` : ''}`);
+      closeTrade();
+    } catch (e) { toast(`Сервер отклонил заявку: ${Market.ru(e)}`); if (go) { go.disabled = false; go.classList.remove('busy'); } return; }
+    await load(true);
+  }
+  async function cancelLive(ids) {
+    try {
+      const n = await Market.cancel(ids);
+      toast(n === 1 && ids.length === 1 ? `Заявка #${ids[0]} отменена` : `Отменено ${n} ${plural(n, 'заявка', 'заявки', 'заявок')}`);
+    } catch (e) { toast(`Отмена не прошла: ${Market.ru(e)}`); }
+    await load(true);
+    if (S.order != null && q('#sxOrder').classList.contains('show')) orderSheet();
+  }
+  // chart from server candles: one point per interval, the line is the last trade of the interval
+  function liveSeries(c) {
+    const [n, step] = PERIODS[S.period], key = `${c.n}|${S.period}`, got = CANDLES[key];
+    if (!got && LIVE) {
+      CANDLES[key] = [];
+      Market.candles(c.id, Math.round(step / 1000), Date.now() - n * step).then(rows => {
+        CANDLES[key] = rows.map(r => ({ t: Date.parse(r.t), p: r.close, o: r.open, h: r.high, l: r.low, vol: r.volume }));
+        if (S.club === c.n && S.dTab === 'chart') keepScroll(detail, '#sxCard', '#sxCardBody');
+      }).catch(() => { delete CANDLES[key]; });
+    }
+    const pts = (got || []).slice();
+    if (pts.length < 2) { const t = Date.now(); return [{ t: t - step, p: c.p, o: c.p, h: c.p, l: c.p, vol: 0 }, { t, p: c.p, o: c.p, h: c.p, l: c.p, vol: 0 }]; }
+    return pts;
+  }
 
   /* ---------- state ---------- */
   const S = { tab: 'portfolio', sum: 'most', sv: 'vol', sper: '24h', sdir: 'up', lg: 'all', mkt: 'stocks', side: 'all', st: 'all', pf: 'stocks', div: 'all',
@@ -221,8 +336,8 @@
       + groups[d].map(o => {
         const c = CLUB[o.club], prog = Math.round(o.done / o.qty * 100);
         const pick = S.sel && S.selCtx === pre, can = o.st === 'active', on = pick && S.sel.has(o.id);
-        const card = `<div class="sx-ord glass ${o.side} ${o.st}" data-ord="${o.id}" role="button" tabindex="0"><div class="o1"><span class="oi">${o.side === 'buy' ? ICO.buy : ICO.sell}</span><span>Лимитная заявка <em class="num">#${o.id}</em></span><span class="od">${o.st === 'cancelled' ? 'Отменена' : o.st === 'done' ? 'Исполнена' : 'Активна'}</span></div>
-          <div class="o2"><span class="oclub" data-oclub="${esc(c.n)}" role="link">${crest(c.n)}<b>${esc(c.n)}</b></span><span class="num">${o.side === 'buy' ? 'до' : 'от'} ${fmt(o.price)}${COIN()}</span><span class="oq num"><b>${o.done}</b> / ${o.qty}</span></div>
+        const card = `<div class="sx-ord glass ${o.side} ${o.st}" data-ord="${o.id}" role="button" tabindex="0"><div class="o1"><span class="oi">${o.side === 'buy' ? ICO.buy : ICO.sell}</span><span>${o.type === 'market' ? 'Рыночная' : 'Лимитная'} заявка <em class="num">#${o.id}</em></span><span class="od">${o.st === 'cancelled' ? 'Отменена' : o.st === 'done' ? 'Исполнена' : 'Активна'}</span></div>
+          <div class="o2"><span class="oclub" data-oclub="${esc(c.n)}" role="link">${crest(c.n)}<b>${esc(c.n)}</b></span><span class="num">${o.type === 'market' ? (o.price ? `≈ ${fmt(o.price)}` : 'по рынку') : `${o.side === 'buy' ? 'до' : 'от'} ${fmt(o.price)}`}${o.price ? COIN() : ''}</span><span class="oq num"><b>${o.done}</b> / ${o.qty}</span></div>
           <div class="ob"><i style="width:${prog}%"></i>${o.st === 'done' ? `<span class="ok">${ICO.check}</span>` : ''}</div></div>`;
         return pick ? `<div class="sx-pick${on ? ' on' : ''}${can ? '' : ' dis'}" data-ord="${o.id}"><span class="ck${can ? '' : ' dis'}">${on ? ICO.check : ''}</span>${card}</div>` : card;
       }).join('')).join('');
@@ -261,7 +376,7 @@
     const body = S.tab === 'summary' ? summary() : S.tab === 'market' ? market() : portfolio();
     el.innerHTML = `<div class="sx-top"><div class="sx-hd"><h1>Биржа акций</h1><div class="grp"><div class="balance glass num"><span>${fmt(BALANCE)}</span>${COIN()}</div><button class="icon-btn avatar" data-profile aria-label="Профиль">${AVATAR}</button></div></div>
       <div class="seg sx-seg" role="tablist">${[['summary', 'Сводка'], ['market', 'Рынок'], ['portfolio', 'Портфель']].map(([k, l]) => `<button role="tab" data-tab2="${k}" aria-selected="${k === S.tab}">${l}</button>`).join('')}</div></div>
-      <div class="sx-scroll" id="sxScroll">${body}</div>`;
+      ${banner()}<div class="sx-scroll" id="sxScroll">${body}</div>`;
   }
   // re-rendering must not jump: keep the vertical position and every horizontal filter strip where it was
   const STRIPS = '.sx-chips,.sx-lgs,.sx-chips2';
@@ -277,6 +392,7 @@
   const PERIODS = { live: [40, 3 * 60e3], '1d': [48, 30 * 60e3], '1w': [56, 3 * 3600e3], '1m': [30, 864e5], '3m': [60, 1.5 * 864e5], '6m': [60, 3 * 864e5], '1y': [52, 7 * 864e5] };
   let SERIES = null;
   function series(c) {
+    if (STATUS !== 'demo') return liveSeries(c);
     const [n, step] = PERIODS[S.period], r = rng(c.n + S.period), end = Date.parse(`${TODAY}T21:10:00+03:00`);
     const vol = { live: 0.002, '1d': 0.004, '1w': 0.009, '1m': 0.018, '3m': 0.03, '6m': 0.04, '1y': 0.05 }[S.period];
     const v = [c.p];
@@ -343,7 +459,8 @@
   function tradesHTML(c) {
     const r = rng('tr' + c.n); let t = Date.parse(`${TODAY}T21:10:00+03:00`), prev = c.p;
     const gen = Array.from({ length: 40 }, () => { t -= (1 + Math.floor(r() * 12)) * 60000; const p = Math.round(prev * (1 + (r() - 0.5) * 0.004)); const up = p >= prev; prev = p; return { t, s: 1 + Math.floor(r() * 4), p, up }; });
-    const rows = [...(TRADES[c.n] || []), ...gen];
+    const rows = STATUS !== 'demo' ? (TRADES[c.n] || []) : [...(TRADES[c.n] || []), ...gen];
+    if (!rows.length) return `<p class="sx-empty">${TRADES[c.n] ? 'Сделок пока нет' : 'Загрузка сделок…'}</p>`;
     return `<div class="sx-trades"><div class="trh"><span>Время</span><span>Объём</span><span>Цена</span></div><div class="trl">${rows.map(x => `<div class="trr"><span class="num">${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span class="num">${x.s}</span><span class="num ${x.up ? 'up' : 'dn'}">${fmt(x.p)}</span></div>`).join('')}</div></div>`;
   }
   function detail() {
@@ -381,7 +498,10 @@
     if (!t.length) return '';
     return `<div class="sx-tasks" aria-label="Невыполненные задания на дивиденды"><span class="lb">${ICO.cup}Задания</span>${t.map(x => `<span class="tk"><i style="--p:${Math.round(x.done / x.need * 100)}%"></i>${x.n}<b class="num">${x.done}/${x.need}</b></span>`).join('')}<small>сделок</small></div>`;
   }
-  function openCard(name) { S.club = name; S.dTab = 'book'; detail(); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
+  function openCard(name) {
+    if (!CLUB[name]) return toast('Нет такой акции на бирже');
+    S.club = name; S.dTab = 'book'; detail();
+    if (STATUS !== 'demo') loadClub(name).then(() => { if (S.club === name) keepScroll(detail, '#sxCard', '#sxCardBody'); }).catch(() => {}); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
   function closeCard() { if (S.sel && S.selCtx === 'd') { S.sel = null; selUI(); } q('#sxCard').classList.remove('show'); q('#sxCard').setAttribute('aria-hidden', 'true'); S.club = null; }
 
   /* ---------- shareholders leaderboard + player profile ---------- */
@@ -389,7 +509,7 @@
     const c = CLUB[S.club], h = holders(c.n);
     const list = [...h.list].sort(by('lb', (x, k) => x[k]));
     q('#sxModal').innerHTML = `<div class="sx-mh"><span class="ttl">${crest(c.n)}Акционеры · ${esc(c.n)}</span><button class="ib" data-mclose aria-label="Закрыть">${ICO.close}</button></div>
-      <p class="sx-msub">Топ-100 игроков · всего у игроков ${fmt(h.total)} акций</p>
+      <p class="sx-msub">${STATUS === 'demo' ? 'Топ-100 игроков' : 'Топ-10 акционеров'} · всего у игроков ${fmt(h.total)} акций</p>
       ${sortHead('lb', [['pos', '#', 'c'], ['nick', 'Игрок', 'l'], ['pct', '%'], ['qty', 'Акц.'], ['val', 'Сумма'], ['ch', 'Изм.']])}
       <div class="sx-lbl">${list.map(x => `<button class="lbr" data-player="${esc(x.nick)}" data-team="${esc(x.team)}"><span class="num pos">${x.pos}</span><span class="l"><span class="av" style="--h:${hash(x.nick) % 360}">${esc(x.nick.slice(0, 2).toUpperCase())}</span><span class="who"><b>${esc(x.nick)}</b><small>${TEAM_IMG[x.team] ? `<img src="${A}teams/${TEAM_IMG[x.team]}.webp" alt="">` : ''}${esc(x.team)}</small></span></span><span class="num">${fmt(x.pct, 2)}</span><span class="num">${fmt(x.qty)}</span><span class="num">${x.val >= 1e6 ? `${fmt(x.val / 1e6, 1)} М` : `${fmt(x.val / 1e3, 0)} к`}</span><span class="num ${tone(x.ch)}">${pct(x.ch)}</span></button>`).join('')}</div>`;
   }
@@ -439,6 +559,7 @@
   function openTrade(side) { const qt = quotes(CLUB[S.club]); S.trade = { side, type: 'market', n: 1, price: side === 'buy' ? qt.bid : qt.ask }; tradeSheet(); q('#sxTrade').classList.add('show'); q('#sxScrim').classList.add('show'); }
   function closeTrade() { q('#sxTrade').classList.remove('show'); q('#sxScrim').classList.remove('show'); S.trade = null; }
   function submit() {
+    if (STATUS !== 'demo') return submitLive();
     const t = S.trade, c = CLUB[S.club];
     const sw = sweep(c, t.side, t.n, t.type === 'limit' ? t.price : null), got = t.n - sw.left;
     // the part that meets the book trades now, at the book's prices
@@ -463,8 +584,8 @@
       : `<b>${fmt(left)}</b> ${plural(left, 'акция зарезервирована', 'акции зарезервированы', 'акций зарезервировано')} для этой заявки. При отмене они вернутся в портфель.`;
     q('#sxOrder').innerHTML = `<div class="sx-mh"><span class="ttl num">#${o.id}<small style="margin-left:auto;font-size:13px;font-weight:600;color:var(--text-3)">${longDate(o.date)}</small></span><button class="ib" data-oclose aria-label="Закрыть">${ICO.close}</button></div>
       <div class="sx-osb"><div class="sx-os ${o.st}">
-        <div class="oh ${o.side}"><span class="oi">${o.side === 'buy' ? ICO.buy : ICO.sell}</span><span><b>${o.side === 'buy' ? 'Покупка' : 'Продажа'}</b>, лимитная заявка</span><span class="st ${o.st}">${st}</span></div>
-        <div class="o2"><span class="oclub" data-oclub="${esc(c.n)}" role="link">${crest(c.n)}<b>${esc(c.n)}</b></span><span class="num">${o.side === 'buy' ? 'до' : 'от'} ${fmt(o.price)}${COIN()}</span><span class="oq num"><b>${o.done}</b> / ${o.qty}</span></div>
+        <div class="oh ${o.side}"><span class="oi">${o.side === 'buy' ? ICO.buy : ICO.sell}</span><span><b>${o.side === 'buy' ? 'Покупка' : 'Продажа'}</b>, ${o.type === 'market' ? 'рыночная' : 'лимитная'} заявка</span><span class="st ${o.st}">${st}</span></div>
+        <div class="o2"><span class="oclub" data-oclub="${esc(c.n)}" role="link">${crest(c.n)}<b>${esc(c.n)}</b></span><span class="num">${o.type === 'market' ? (o.price ? `≈ ${fmt(o.price)}` : 'по рынку') : `${o.side === 'buy' ? 'до' : 'от'} ${fmt(o.price)}`}${o.price ? COIN() : ''}</span><span class="oq num"><b>${o.done}</b> / ${o.qty}</span></div>
         <div class="ob"><i style="width:${Math.round(o.done / o.qty * 100)}%"></i></div>
         <div class="ft"><div class="fr fh"><span>Дата</span><span>Объём</span><span>Цена за акцию</span></div>
           ${fl.length ? fl.map(x => `<div class="fr num"><span>${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span>${x.n}</span><span>${fmt(x.p)}</span></div>`).join('') : '<p class="fe">Сделок пока нет</p>'}
@@ -476,6 +597,7 @@
   function openOrder(id) { S.order = +id; orderSheet(); q('#sxOrder').classList.add('show'); q('#sxScrim').classList.add('show'); }
   function closeOrder() { if (S.order == null) return; q('#sxOrder').classList.remove('show'); q('#sxScrim').classList.remove('show'); S.order = null; }
   function cancelOrders(ids) {
+    if (STATUS !== 'demo') return cancelLive(ids);
     ids.forEach(id => { const o = ORDERS.find(x => x.id === id); if (o && o.st === 'active') o.st = 'cancelled'; });
     toast(ids.length === 1 ? `Заявка #${ids[0]} отменена` : `Отменено ${ids.length} ${plural(ids.length, 'заявка', 'заявки', 'заявок')}`);
   }
@@ -523,7 +645,7 @@
     document.querySelectorAll('#tabbar .tab').forEach(b => b.toggleAttribute('aria-current', false));
     const cur = q(`#tabbar [data-tab="${on ? 'wallet' : 'cups'}"]`);
     if (cur) cur.setAttribute('aria-current', 'page');
-    if (on) render(); else { closeMenu(); S.sel = null; selUI(); closeOrder(); closeCard(); closeModal(); closeTrade(); closePlayer(); }
+    if (on) { render(); load(true); } else { closeMenu(); S.sel = null; selUI(); closeOrder(); closeCard(); closeModal(); closeTrade(); closePlayer(); }
   }
 
   function bind() {
@@ -536,6 +658,7 @@
     const root = q('#stocks');
     root.addEventListener('click', e => {
       if (orderTap(e)) return;
+      if (e.target.closest('[data-retry]')) { STATUS = 'loading'; render(); return load(true); }
       if (e.target.closest('[data-profile]')) return toast('Откроется профиль');
       const t = e.target.closest('[data-tab2],[data-sum],[data-sv],[data-sper],[data-sdir],[data-lg],[data-mkt],[data-side],[data-st],[data-pf],[data-div],[data-sort],[data-dopen],[data-club]');
       if (!t) return;
@@ -572,7 +695,7 @@
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.mclose != null) return closeModal();
       if (t.dataset.sort) { const [k, col] = t.dataset.sort.split(':'), s = S.sort[k]; s.d = s.k === col ? -s.d : (col === 'nick' || col === 'pos' ? 1 : -1); s.k = col; const lb = q('.sx-lbl'), top = lb ? lb.scrollTop : 0; leaderboard(); q('.sx-lbl').scrollTop = top; return; }
-      if (t.dataset.player) openPlayer(t.dataset.player, t.dataset.team);
+      if (t.dataset.player) { if (STATUS !== 'demo') return toast('Профили игроков появятся позже'); openPlayer(t.dataset.player, t.dataset.team); }
     });
     q('#sxPlayer').addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) return;
@@ -611,7 +734,9 @@
     // pull to refresh on the market screens: redraw from the current book (live data will be re-read here)
     document.addEventListener('bofp:refresh', e => {
       if (!e.target.closest('#stocks, #sxCard')) return;
-      e.handled = true; refresh(); toast('Котировки обновлены');
+      e.handled = true;
+      if (STATUS === 'demo') { refresh(); return toast('Котировки обновлены'); }
+      load(true).then(() => toast(STATUS === 'live' ? 'Обновлено с сервера' : 'Нет связи с сервером'));
     });
     longPress(root, '.sx-ord', openMenu);
     longPress(card, '.sx-ord', openMenu);
@@ -635,9 +760,15 @@
 
   // app.js and this file may load in any order on GitHub Pages
   const wait = setInterval(() => {
-    if (typeof I === 'undefined' || typeof crest !== 'function' || !document.querySelector('#tabbar .tab') || !q('#stocks')) return;
+    if (typeof I === 'undefined' || typeof crest !== 'function' || !document.querySelector('#tabbar .tab') || !q('#stocks') || (!DEMO && !window.Market)) return;
     clearInterval(wait);
     bind();
-    window.Stocks = { show, openCard, openOrder, S };
+    // the market lives on the server: read it now, every 5 seconds while the screen is open, and after switching accounts
+    if (STATUS !== 'demo') {
+      Market.signIn().catch(() => {});
+      setInterval(() => { if (!q('#stocks').hidden && document.visibilityState === 'visible') load(false); }, 5000);
+      window.addEventListener('bofp:account', () => { (LOADING || Promise.resolve()).then(() => load(true)); });
+    }
+    window.Stocks = { show, openCard, openOrder, S, load, status: () => STATUS };
   }, 50);
 })();
