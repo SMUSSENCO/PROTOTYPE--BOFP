@@ -71,8 +71,8 @@ async function check(name, fn) { try { await fn(); results.push(['ok', name]); }
 
   const pa = await open(A), pb = await open(B);
 
-  await check('both pages are on the live server with the socket connected («онлайн»)', async () => {
-    for (const p of [pa, pb]) assert.match(await p.textContent('#stocks .sx-banner'), /Сервер · онлайн/);
+  await check('both pages are on the live server with the socket connected', async () => {
+    for (const p of [pa, pb]) assert.equal(await p.evaluate(() => window.Stocks.socket()), 'SUBSCRIBED');
   });
 
   await check('the book has buy and sell orders, and the spread shown = best ask − best bid', async () => {

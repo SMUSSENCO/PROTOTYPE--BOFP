@@ -237,7 +237,7 @@
     if (STATUS === 'demo') return '<p class="sx-banner demo">Демо-режим: сделки не уходят на сервер</p>';
     if (STATUS === 'loading') return '<p class="sx-banner">Загрузка с сервера биржи…</p>';
     if (STATUS === 'error') return `<p class="sx-banner err">Нет связи с сервером биржи: ${esc(ERRMSG)} <button data-retry>Повторить</button></p>`;
-    return `<p class="sx-banner ok"><i></i>Сервер${SOCKET === 'SUBSCRIBED' ? ' · онлайн' : ''} · ${esc(ACC ? ACC.display_name : '')} · обновлено ${new Date(LAST).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' })}</p>`;
+    return '';   // connected: no status line (only problems are shown)
   }
   async function submitLive() {
     const t = S.trade, c = CLUB[S.club], go = q('#sxTrade [data-tgo]');
@@ -777,6 +777,6 @@
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !q('#stocks').hidden) load(false); });
       window.addEventListener('bofp:account', () => { (LOADING || Promise.resolve()).then(() => load(true)); });
     }
-    window.Stocks = { show, openCard, openOrder, S, load, status: () => STATUS };
+    window.Stocks = { show, openCard, openOrder, S, load, status: () => STATUS, socket: () => SOCKET, account: () => ACC && ACC.login };
   }, 50);
 })();

@@ -82,7 +82,8 @@ async function check(name, fn) {
   let w0, ask0, bid0;
 
   await check('the market comes from the server: 28 stocks, English names, balance of test-1', async () => {
-    assert.match(await p1.textContent('#stocks .sx-banner'), /Сервер · test-1/);
+    assert.equal(await p1.evaluate(() => window.Stocks.account()), 'test-1');
+    assert.equal(await p1.locator('#stocks .sx-banner').count(), 0, 'no status line when connected');
     await p1.click('[data-tab2="market"]'); await p1.click('[data-mkt="stocks"]');
     assert.equal(await p1.locator('#stocks .sx-row').count(), 28);
     assert.ok(await p1.locator('#stocks .sx-row[data-club="Real Madrid"]').count());
