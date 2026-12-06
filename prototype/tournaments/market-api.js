@@ -37,6 +37,7 @@
         if (data.session) await c.auth.signOut();
         ok(await c.auth.signInWithPassword({ email, password: TEST_PASSWORD }));
       }
+      const { data: d2 } = await c.auth.getSession(); if (d2.session) c.realtime.setAuth(d2.session.access_token);
       who = login; return login;
     })();
     signing = { login, p: p.finally(() => { signing = null; }) };
@@ -68,5 +69,16 @@
   }
   async function cancel(ids) { await signIn(); return ok(await client().rpc('cancel_orders', { p_ids: ids })); }
 
-  window.Market = { URL, CREST, signIn, snapshot, trades, holders, candles, place, cancel, ru, who: () => who };
+  // live socket: the server pushes a row into market_events on every placed / filled / cancelled order
+  let chan = null;
+  function live(onChange, onState) {
+    try {
+      const c = client();
+      if (chan) c.removeChannel(chan);
+      chan = c.channel('market')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'market_events' }, p => onChange(p.new))
+        .subscribe(st => onState && onState(st));
+    } catch (e) { onState && onState('ERROR'); }
+  }
+  window.Market = { URL, CREST, signIn, snapshot, trades, holders, candles, place, cancel, live, ru, who: () => who };
 })();

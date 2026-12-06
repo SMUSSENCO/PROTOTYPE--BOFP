@@ -209,7 +209,7 @@
     BALANCE = snap.wallet.available / 100;
     ACC = snap.account;
   }
-  let ACC = null;
+  let ACC = null, SOCKET = '';
   // one stock's trades and top-10 holders
   async function loadClub(name) {
     const c = CLUB[name]; if (!c) return;
@@ -239,7 +239,7 @@
     if (STATUS === 'demo') return '<p class="sx-banner demo">Демо-режим: сделки не уходят на сервер</p>';
     if (STATUS === 'loading') return '<p class="sx-banner">Загрузка с сервера биржи…</p>';
     if (STATUS === 'error') return `<p class="sx-banner err">Нет связи с сервером биржи: ${esc(ERRMSG)} <button data-retry>Повторить</button></p>`;
-    return `<p class="sx-banner ok"><i></i>Сервер · ${esc(ACC ? ACC.display_name : '')} · обновлено ${new Date(LAST).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' })}</p>`;
+    return `<p class="sx-banner ok"><i></i>Сервер${SOCKET === 'SUBSCRIBED' ? ' · онлайн' : ''} · ${esc(ACC ? ACC.display_name : '')} · обновлено ${new Date(LAST).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' })}</p>`;
   }
   async function submitLive() {
     const t = S.trade, c = CLUB[S.club], go = q('#sxTrade [data-tgo]');
@@ -765,8 +765,12 @@
     bind();
     // the market lives on the server: read it now, every 5 seconds while the screen is open, and after switching accounts
     if (STATUS !== 'demo') {
-      Market.signIn().catch(() => {});
-      setInterval(() => { if (!q('#stocks').hidden && document.visibilityState === 'visible') load(false); }, 5000);
+      // the socket brings every change of the book at once; polling every 15 s is only the safety net
+      let soon = null;
+      const kick = () => { clearTimeout(soon); soon = setTimeout(() => { if (!q('#stocks').hidden) load(false); }, 250); };
+      Market.signIn().catch(() => {}).finally(() => Market.live(kick, st => { SOCKET = st; }));
+      setInterval(() => { if (!q('#stocks').hidden && document.visibilityState === 'visible' && (SOCKET !== 'SUBSCRIBED' || Date.now() - LAST > 15000)) load(false); }, 5000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !q('#stocks').hidden) load(false); });
       window.addEventListener('bofp:account', () => { (LOADING || Promise.resolve()).then(() => load(true)); });
     }
     window.Stocks = { show, openCard, openOrder, S, load, status: () => STATUS };
