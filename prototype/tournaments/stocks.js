@@ -6,7 +6,6 @@
   const fmt = (n, d = 0) => Number(n).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pct = (v, d = 1) => `${v > 0 ? '+' : ''}${fmt(v, d)}%`;
   const tone = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
-  const TOKEN_RATE = 32000; // 1 activity token = 32 000 coins
   const FEE = 0.005;
 
   /* ---------- icons ---------- */
@@ -27,8 +26,6 @@
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.6 14.6c2.3.1 4 1.5 4.6 4"/></svg>',
     cup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5M12 14v3M8 20h8M9.5 17h5"/></svg>',
   };
-  // placeholder until the real art arrives: activity token
-  const ACT = '<svg class="tkn" viewBox="0 0 24 24" aria-label="жетон активности"><path d="M12 2.5 20.2 7v10L12 21.5 3.8 17V7z" fill="#1FB5A8" stroke="#A8F0E8" stroke-width="1.2"/><path d="M13.2 6 8.5 13h3.2l-1 5 4.8-7.2h-3.3z" fill="#fff"/></svg>';
   const COIN = () => `<img class="cn" src="${A}buffs/coin.webp" alt="">`;
 
   /* ---------- data ---------- */
@@ -67,6 +64,7 @@
   ];
   // executed parts of an order: deterministic fills within the limit price
   const fills = o => {
+    if (o.fills) return o.fills;
     if (!o.done) return [];
     const r = rng('fill' + o.id), out = [];
     let left = o.done, t = Date.parse(`${o.date}T09:40:00+03:00`);
@@ -108,7 +106,61 @@
     for (let i = 0; i < n; i++) { const c = pool.splice(Math.floor(r() * pool.length), 1)[0]; out[c.n] = { q: 5 + Math.floor(r() * 600), ch: Math.round((r() * 70 - 20) * 10) / 10 }; }
     return out;
   };
-  const quotes = c => { const step = Math.max(1, Math.round(c.p * c.sp / 100 / 2)); return { bid: c.p - step, ask: c.p + step, high: Math.round(c.p * (1 + Math.abs(c.d) / 200 + 0.002)), low: Math.round(c.p * (1 - Math.abs(c.d) / 200 - 0.002)), vol: 20 + hash(c.n) % 160 }; };
+  /* ---------- demo order book: other players' levels + your open orders, changed by every trade ---------- */
+  const BOOK = {}, TRADES = {};
+  const book = c => {
+    if (BOOK[c.n]) return BOOK[c.n];
+    const half = Math.max(1, Math.round(c.p * c.sp / 100 / 2)), step = Math.max(1, Math.round(c.p * 0.0015)), r = rng('ob' + c.n);
+    return (BOOK[c.n] = {
+      ask: Array.from({ length: 9 }, (_, i) => ({ p: c.p + half + i * step, s: 1 + Math.floor(r() * 40) })),
+      bid: Array.from({ length: 9 }, (_, i) => ({ p: c.p - half - i * step, s: 1 + Math.floor(r() * 40) })),
+    });
+  };
+  const live = o => o.st === 'active' && o.qty > o.done;
+  // one side of the book, best price first: {p, s (others), m (yours), ids}
+  const levels = (c, side) => {
+    const m = new Map();
+    book(c)[side].forEach(x => m.set(x.p, { p: x.p, s: x.s, m: 0, ids: [] }));
+    ORDERS.filter(o => o.club === c.n && live(o) && (o.side === 'buy') === (side === 'bid')).forEach(o => {
+      const l = m.get(o.price) || { p: o.price, s: 0, m: 0, ids: [] }; l.m += o.qty - o.done; l.ids.push(o.id); m.set(o.price, l);
+    });
+    return [...m.values()].filter(l => l.s + l.m > 0).sort((a, b) => side === 'ask' ? a.p - b.p : b.p - a.p);
+  };
+  const quotes = c => {
+    const a = levels(c, 'ask')[0], b = levels(c, 'bid')[0];
+    const bid = b ? b.p : c.p - 1, ask = a ? a.p : c.p + 1;
+    return { bid, ask, high: Math.max(c.p, Math.round(c.p * (1 + Math.abs(c.d) / 200 + 0.002))), low: Math.min(c.p, Math.round(c.p * (1 - Math.abs(c.d) / 200 - 0.002))), vol: 20 + hash(c.n) % 160 };
+  };
+  // walk the opposite side up to n shares (and the limit price, if any); nothing is changed
+  const sweep = (c, side, n, limit) => {
+    const out = [];
+    for (const l of levels(c, side === 'buy' ? 'ask' : 'bid')) {
+      if (n <= 0 || (limit != null && (side === 'buy' ? l.p > limit : l.p < limit))) break;
+      const k = Math.min(n, l.s + l.m); out.push({ p: l.p, n: k }); n -= k;
+    }
+    return { fills: out, left: n, sum: out.reduce((a, x) => a + x.p * x.n, 0) };
+  };
+  // take the shares out of the book: other players first, then your own resting orders (self-trade)
+  const take = (c, side, fl) => {
+    const opp = side === 'buy' ? 'ask' : 'bid', t = Date.now();
+    fl.forEach(({ p, n }) => {
+      (TRADES[c.n] || (TRADES[c.n] = [])).unshift({ t, s: n, p, up: p >= c.p });
+      const lv = book(c)[opp].find(x => x.p === p);
+      if (lv) { const k = Math.min(n, lv.s); lv.s -= k; n -= k; }
+      ORDERS.filter(o => o.club === c.n && live(o) && o.price === p && (o.side === 'buy') === (opp === 'bid')).sort((a, b) => a.id - b.id).forEach(o => {
+        if (n <= 0) return; const k = Math.min(n, o.qty - o.done); o.done += k; n -= k; settle(c, o.side, k, p);
+        (o.fills || (o.fills = fills(o).slice())).push({ t, n: k, p }); if (o.done === o.qty) o.st = 'done';
+      });
+      c.p = p;
+    });
+    const qt = quotes(c); c.sp = Math.round((qt.ask - qt.bid) / qt.bid * 10000) / 100;
+  };
+  // your side of one fill: shares and coins, fee 0.5%
+  const settle = (c, side, n, p) => {
+    const h = MINE[c.n] || (MINE[c.n] = { q: 0, ch: 0 }), sum = n * p;
+    if (side === 'buy') { h.q += n; BALANCE -= Math.round(sum * (1 + FEE)); }
+    else { h.q -= n; BALANCE += Math.round(sum * (1 - FEE)); if (!h.q) delete MINE[c.n]; }
+  };
 
   /* ---------- state ---------- */
   const S = { tab: 'portfolio', sum: 'most', sv: 'vol', sper: '24h', sdir: 'up', lg: 'all', mkt: 'stocks', side: 'all', st: 'all', pf: 'stocks', div: 'all',
@@ -276,16 +328,17 @@
     wrap.querySelectorAll('.vols i').forEach((b, k) => b.classList.toggle('on', k === i));
   }
   function bookHTML(c) {
-    const qt = quotes(c), step = Math.max(1, Math.round(c.p * 0.0015)), r = rng('ob' + c.n);
-    const asks = Array.from({ length: 7 }, (_, i) => ({ p: qt.ask + i * step, s: 1 + Math.floor(r() * 40) })).reverse();
-    const bids = Array.from({ length: 7 }, (_, i) => ({ p: qt.bid - i * step, s: 1 + Math.floor(r() * 40) }));
-    const mx = Math.max(...asks.map(x => x.s), ...bids.map(x => x.s));
-    const row = (x, cls) => `<div class="obr ${cls}"><i style="width:${x.s / mx * 100}%"></i><span class="num">${fmt(x.p)}</span><span class="num">${x.s}</span></div>`;
-    return `<div class="sx-ob"><div class="obh"><span>Цена</span><span>Объём</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt(c.sp, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}</div>`;
+    const qt = quotes(c), asks = levels(c, 'ask').slice(0, 7).reverse(), bids = levels(c, 'bid').slice(0, 7);
+    const mx = Math.max(1, ...asks.map(x => x.s + x.m), ...bids.map(x => x.s + x.m));
+    // your own orders are counted in the level and marked with a yellow tag
+    const row = (x, cls) => `<div class="obr ${cls}${x.m ? ' mine' : ''}"${x.m ? ` data-ord="${x.ids[0]}"` : ''}><i style="width:${(x.s + x.m) / mx * 100}%"></i><span class="num">${fmt(x.p)}</span>${x.m ? `<em class="num" title="Ваши заявки">Ваша ${fmt(x.m)}</em>` : ''}<span class="num">${fmt(x.s + x.m)}</span></div>`;
+    const mine = ORDERS.filter(o => o.club === c.n && live(o)).length;
+    return `<div class="sx-ob"><div class="obh"><span>Цена</span><span>Объём</span></div>${asks.map(x => row(x, 'a')).join('')}<div class="obm num">Спред ${fmt(qt.ask - qt.bid)}${COIN()} · ${fmt((qt.ask - qt.bid) / qt.bid * 100, 2)}%</div>${bids.map(x => row(x, 'b')).join('')}${mine ? `<p class="obn"><i></i>Ваши заявки в стакане: ${mine}. Нажмите на строку, чтобы открыть заявку</p>` : ''}</div>`;
   }
   function tradesHTML(c) {
     const r = rng('tr' + c.n); let t = Date.parse(`${TODAY}T21:10:00+03:00`), prev = c.p;
-    const rows = Array.from({ length: 40 }, () => { t -= (1 + Math.floor(r() * 12)) * 60000; const p = Math.round(prev * (1 + (r() - 0.5) * 0.004)); const up = p >= prev; prev = p; return { t, s: 1 + Math.floor(r() * 4), p, up }; });
+    const gen = Array.from({ length: 40 }, () => { t -= (1 + Math.floor(r() * 12)) * 60000; const p = Math.round(prev * (1 + (r() - 0.5) * 0.004)); const up = p >= prev; prev = p; return { t, s: 1 + Math.floor(r() * 4), p, up }; });
+    const rows = [...(TRADES[c.n] || []), ...gen];
     return `<div class="sx-trades"><div class="trh"><span>Время</span><span>Объём</span><span>Цена</span></div><div class="trl">${rows.map(x => `<div class="trr"><span class="num">${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span class="num">${x.s}</span><span class="num ${x.up ? 'up' : 'dn'}">${fmt(x.p)}</span></div>`).join('')}</div></div>`;
   }
   function detail() {
@@ -323,7 +376,7 @@
     if (!t.length) return '';
     return `<div class="sx-tasks" aria-label="Невыполненные задания на дивиденды"><span class="lb">${ICO.cup}Задания</span>${t.map(x => `<span class="tk"><i style="--p:${Math.round(x.done / x.need * 100)}%"></i>${x.n}<b class="num">${x.done}/${x.need}</b></span>`).join('')}<small>сделок</small></div>`;
   }
-  function openCard(name) { S.club = name; S.dTab = 'chart'; detail(); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
+  function openCard(name) { S.club = name; S.dTab = 'book'; detail(); q('#sxCard').classList.add('show'); q('#sxCard').setAttribute('aria-hidden', 'false'); }
   function closeCard() { if (S.sel && S.selCtx === 'd') { S.sel = null; selUI(); } q('#sxCard').classList.remove('show'); q('#sxCard').setAttribute('aria-hidden', 'true'); S.club = null; }
 
   /* ---------- shareholders leaderboard + player profile ---------- */
@@ -346,13 +399,25 @@
   function closePlayer() { q('#sxPlayer').classList.remove('show'); S.player = null; }
 
   /* ---------- buy / sell sheet ---------- */
+  // what the order would cost now: a market order walks the book, a limit order rests at its price
+  function preview() {
+    const t = S.trade, c = CLUB[S.club], owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
+    const sw = sweep(c, t.side, t.n, t.type === 'limit' ? t.price : null);
+    const gross = t.type === 'limit' ? sw.sum + sw.left * t.price : sw.sum;
+    const sum = gross * (t.side === 'buy' ? 1 + FEE : 1 - FEE);
+    const short = t.type === 'market' && sw.left > 0;
+    const cant = !t.n || (t.type === 'limit' && !t.price) || (t.side === 'sell' ? t.n > owned : sum > BALANCE) || short;
+    const why = !t.n ? 'Укажите количество' : t.type === 'limit' && !t.price ? 'Укажите цену' : short ? `В стакане только ${fmt(t.n - sw.left)} акц.` : t.side === 'sell' && t.n > owned ? 'Недостаточно свободных акций' : sum > BALANCE ? 'Недостаточно коинов' : '';
+    const now = t.type === 'limit' && sw.fills.length ? ` Сразу исполнится ${fmt(t.n - sw.left)} акц., остальное встанет в стакан.` : '';
+    return { sum, cant, why, now };
+  }
+  function tradeFoot() {
+    const t = S.trade, p = preview();
+    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
+      <button class="sx-go ${t.side}" data-tgo ${p.cant ? 'disabled' : ''}><span>${fmt(t.n)} акц.</span><b>${t.side === 'buy' ? 'Купить' : 'Продать'}</b><span class="num">${fmt(p.sum, 2)}${COIN()}</span></button>`;
+  }
   function tradeSheet() {
     const t = S.trade, c = CLUB[S.club], qt = quotes(c), owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
-    const price = t.type === 'market' ? (t.side === 'buy' ? qt.ask : qt.bid) : t.price;
-    const sum = price * t.n * (t.side === 'buy' ? 1 + FEE : 1 - FEE);
-    const tokens = t.side === 'buy' && t.type === 'market' && t.pay === 'tokens';
-    const cost = tokens ? `${fmt(sum / TOKEN_RATE, 2)} ${ACT}` : `${fmt(sum, 2)}${COIN()}`;
-    const cant = t.side === 'sell' ? t.n > owned : !tokens && sum > BALANCE;
     q('#sxTrade').innerHTML = `<div class="sx-mh"><span class="ttl">${crest(c.n)}${esc(c.n)}</span><button class="ib" data-tclose aria-label="Закрыть">${ICO.close}</button></div>
       <div class="sx-q4">${[['Макс.', qt.high], ['Мин.', qt.low], ['Покупка', qt.bid, 'up'], ['Продажа', qt.ask, 'dn']].map(([l, v, tn]) => `<div><span>${l}</span><b class="num ${tn || ''}">${fmt(v)}</b></div>`).join('')}</div>
       <p class="sx-hold num">Ваши акции: <b>${fmt(MINE[c.n] ? MINE[c.n].q : 0)}</b> · свободно для продажи: <b>${fmt(Math.max(0, owned))}</b></p>
@@ -360,27 +425,24 @@
       <div class="sx-side"><button class="buy" data-tside="buy" aria-pressed="${t.side === 'buy'}">${ICO.buy}Купить</button><button class="sell" data-tside="sell" aria-pressed="${t.side === 'sell'}">${ICO.sell}Продать</button></div>
       <span class="sx-lab">Тип заявки</span>
       <div class="seg sx-type">${[['market', 'По рынку'], ['limit', 'Лимитная']].map(([k, l]) => `<button data-ttype="${k}" aria-selected="${t.type === k}">${l}</button>`).join('')}</div>
-      <div class="sx-det"><span class="sx-lab">Детали заявки</span>${t.side === 'buy' && t.type === 'market' ? `<div class="sx-pay" role="radiogroup" aria-label="Чем платить"><button data-pay="coins" aria-checked="${t.pay === 'coins'}">${COIN()}Коины</button><button data-pay="tokens" aria-checked="${t.pay === 'tokens'}">${ACT}Жетоны</button></div>` : ''}</div>
-      <div class="sx-step"><span>Количество</span><button class="sb" data-tn="-1" aria-label="Меньше">${ICO.minus}</button><b class="num">${t.n}</b><button class="sb" data-tn="1" aria-label="Больше">${ICO.plus}</button></div>
-      ${t.type === 'limit' ? `<div class="sx-step"><span>Цена за акцию</span><button class="sb" data-tp="-1" aria-label="Дешевле">${ICO.minus}</button><b class="num">${fmt(t.price)}</b><button class="sb" data-tp="1" aria-label="Дороже">${ICO.plus}</button></div>` : ''}
-      <p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${tokens ? ` Курс: 1 жетон активности = ${fmt(TOKEN_RATE)} коинов.` : ''}${cant ? `<br><b class="dn">${t.side === 'sell' ? 'Недостаточно свободных акций' : 'Недостаточно коинов'}</b>` : ''}</p>
-      <button class="sx-go ${t.side}" data-tgo ${cant ? 'disabled' : ''}><span>${t.n} акц.</span><b>${t.side === 'buy' ? 'Купить' : 'Продать'}</b><span class="num">${cost}</span></button>`;
+      <span class="sx-lab">Детали заявки</span>
+      <div class="sx-step"><span>Количество</span><button class="sb" data-tn="-1" aria-label="Меньше">${ICO.minus}</button><input class="num" data-tin="n" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Количество акций" value="${t.n || ''}"><button class="sb" data-tn="1" aria-label="Больше">${ICO.plus}</button></div>
+      ${t.type === 'limit' ? `<div class="sx-step"><span>Цена за акцию</span><button class="sb" data-tp="-1" aria-label="Дешевле">${ICO.minus}</button><input class="num" data-tin="price" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="Цена за акцию в коинах" value="${t.price || ''}"><button class="sb" data-tp="1" aria-label="Дороже">${ICO.plus}</button></div>` : ''}
+      <div id="sxTFoot"></div>`;
+    tradeFoot();
   }
-  function openTrade(side) { const qt = quotes(CLUB[S.club]); S.trade = { side, type: 'market', n: 1, pay: 'coins', price: side === 'buy' ? qt.bid : qt.ask }; tradeSheet(); q('#sxTrade').classList.add('show'); q('#sxScrim').classList.add('show'); }
+  function openTrade(side) { const qt = quotes(CLUB[S.club]); S.trade = { side, type: 'market', n: 1, price: side === 'buy' ? qt.bid : qt.ask }; tradeSheet(); q('#sxTrade').classList.add('show'); q('#sxScrim').classList.add('show'); }
   function closeTrade() { q('#sxTrade').classList.remove('show'); q('#sxScrim').classList.remove('show'); S.trade = null; }
   function submit() {
-    const t = S.trade, c = CLUB[S.club], qt = quotes(c);
-    if (t.type === 'limit') {
+    const t = S.trade, c = CLUB[S.club];
+    const sw = sweep(c, t.side, t.n, t.type === 'limit' ? t.price : null), got = t.n - sw.left;
+    // the part that meets the book trades now, at the book's prices
+    if (got) { take(c, t.side, sw.fills); sw.fills.forEach(x => settle(c, t.side, x.n, x.p)); }
+    if (t.type === 'limit' && sw.left) {
       const id = Math.max(...ORDERS.map(o => o.id)) + 1;
-      ORDERS.unshift({ id, side: t.side, club: c.n, price: t.price, done: 0, qty: t.n, st: 'active', date: TODAY });
-      toast(`Заявка #${id} выставлена: ${t.side === 'buy' ? 'покупка' : 'продажа'} ${t.n} акц. ${c.n}`);
-    } else {
-      const price = t.side === 'buy' ? qt.ask : qt.bid, sum = price * t.n * (t.side === 'buy' ? 1 + FEE : 1 - FEE);
-      const h = MINE[c.n] || (MINE[c.n] = { q: 0, ch: 0 });
-      if (t.side === 'buy') { h.q += t.n; if (t.pay === 'coins') BALANCE -= Math.round(sum); }
-      else { h.q -= t.n; BALANCE += Math.round(sum); if (!h.q) delete MINE[c.n]; }
-      toast(t.side === 'buy' ? `Куплено ${t.n} акц. ${c.n}${t.pay === 'tokens' ? ` за ${fmt(sum / TOKEN_RATE, 2)} жетона` : ''}` : `Продано ${t.n} акц. ${c.n}`);
-    }
+      ORDERS.unshift({ id, side: t.side, club: c.n, price: t.price, done: got, qty: t.n, st: 'active', date: TODAY, fills: sw.fills.map(x => ({ t: Date.now(), n: x.n, p: x.p })) });
+      toast(`Заявка #${id}: ${t.side === 'buy' ? 'покупка' : 'продажа'} ${t.n} акц. по ${fmt(t.price)}${got ? `, сразу исполнено ${got}` : ''}. Она в стакане`);
+    } else toast(`${t.side === 'buy' ? 'Куплено' : 'Продано'} ${got} акц. ${c.n} на ${fmt(sw.sum)} коинов`);
     closeTrade(); detail(); keepScroll(render);
   }
 
@@ -521,17 +583,30 @@
       if (d.tgo != null) return submit();
       if (d.tside) { tr.side = d.tside; const qt = quotes(CLUB[S.club]); tr.price = tr.side === 'buy' ? qt.bid : qt.ask; }
       else if (d.ttype) tr.type = d.ttype;
-      else if (d.pay) tr.pay = d.pay;
       else if (d.tn) tr.n = Math.max(1, tr.n + +d.tn);
-      else if (d.tp) tr.price = Math.max(1, tr.price + +d.tp * Math.max(1, Math.round(CLUB[S.club].p * 0.001)));
+      else if (d.tp) tr.price = Math.max(1, tr.price + +d.tp);
+      else return;
       tradeSheet();
     });
+    // typed quantity and price: whole numbers only; only the total and the button redraw, so the keyboard stays open
+    q('#sxTrade').addEventListener('input', e => {
+      const f = e.target.closest('[data-tin]'); if (!f || !S.trade) return;
+      const digits = f.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
+      if (f.value !== digits) f.value = digits;
+      S.trade[f.dataset.tin] = +digits || 0; tradeFoot();
+    });
+    q('#sxTrade').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-tin]')) e.target.blur(); });
     q('#sxScrim').addEventListener('click', () => { closeTrade(); closeModal(); closeOrder(); });
     q('#sxOrder').addEventListener('click', e => {
       const oc = e.target.closest('[data-oclub]'); if (oc) { closeOrder(); return openCard(oc.dataset.oclub); }
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.oclose != null) return closeOrder();
       if (t.dataset.ocancel != null) { const id = S.order; cancelOrders([id]); orderSheet(); refresh(); }
+    });
+    // pull to refresh on the market screens: redraw from the current book (live data will be re-read here)
+    document.addEventListener('bofp:refresh', e => {
+      if (!e.target.closest('#stocks, #sxCard')) return;
+      e.handled = true; refresh(); toast('Котировки обновлены');
     });
     longPress(root, '.sx-ord', openMenu);
     longPress(card, '.sx-ord', openMenu);

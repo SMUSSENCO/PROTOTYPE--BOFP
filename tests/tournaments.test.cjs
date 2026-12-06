@@ -572,6 +572,8 @@ async function check(name, fn) {
       assert.match(await page.locator('#sxCard .sx-own').innerText(), /Ваши акции[\s\S]*388[\s\S]*В резерве[\s\S]*12[\s\S]*У игроков[\s\S]*Топ-3/i);
       assert.match(await page.locator('#sxCard .sx-q4').innerText(), /Макс[\s\S]*Мин[\s\S]*Покупка[\s\S]*Продажа/, 'clear quote labels');
       assert.match(await page.locator('#sxCard .sx-tasks').innerText(), /Задания[\s\S]*Месяц\s*0\/12[\s\S]*Квартал\s*3\/36/, 'unfinished dividend tasks under the name');
+      assert.equal(await page.locator('#sxCard [data-dtab="book"]').getAttribute('aria-selected'), 'true', 'a stock opens on the order book');
+      await page.locator('#sxCard [data-dtab="chart"]').click();
       { await page.locator('#sxCard .sx-cw .plot').evaluate(e => e.scrollIntoView({ block: 'center' })); const plot = await page.locator('#sxCard .sx-cw .plot').boundingBox();
         assert.ok(await page.locator('#sxCard .sx-cw .gy').count() >= 3 && await page.locator('#sxCard .sx-cw .dates span').count() === 3, 'price lines and dates');
         await page.mouse.click(plot.x + plot.width * 0.4, plot.y + plot.height / 2);
@@ -592,8 +594,7 @@ async function check(name, fn) {
       await page.locator('#sxCard [data-trade="buy"]').click(); await page.waitForTimeout(450);
       const green = await page.locator('#sxTrade .sx-go').evaluate(e => getComputedStyle(e).backgroundImage);
       assert.match(green, /70, 227, 160/, 'buy is green');
-      await page.locator('#sxTrade [data-pay="tokens"]').click();
-      assert.match(await page.locator('#sxTrade .sx-go').innerText(), /0,38/, '12 158 × 1,005 / 32 000 ≈ 0,38 tokens');
+      assert.equal(await page.locator('#sxTrade [data-pay]').count(), 0, 'no paying with tokens');
       await page.locator('#sxTrade [data-tside="sell"]').click();
       assert.match(await page.locator('#sxTrade .sx-go').evaluate(e => getComputedStyle(e).backgroundImage), /255, 122, 107/, 'sell is red');
       await page.keyboard.press('Escape'); await page.keyboard.press('Escape'); await page.waitForTimeout(400);

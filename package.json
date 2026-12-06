@@ -3,6 +3,7 @@
   "private": true,
   "description": "Battle of Predictions — interactive UI prototype",
   "scripts": {
-    "test": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/tournaments.test.cjs"
+    "test": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/tournaments.test.cjs",
+    "test:market": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/market.test.cjs"
   }
 }
