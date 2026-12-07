@@ -76,7 +76,7 @@
     ].map(p => p.then(ok)));
     return a.concat(b);
   };
-  const trades = id => client().from('trades').select('id,price,qty,taker_side,created_at').eq('instrument_id', id).order('id', { ascending: false }).limit(60).then(ok);
+  const trades = id => client().from('trades').select('id,price,qty,taker_side,created_at').eq('instrument_id', id).order('id', { ascending: false }).limit(200).then(ok);
   const holders = id => client().from('top_holders').select('display_name,qty,pct,pos').eq('instrument_id', id).order('pos').then(ok);
   const candles = (id, bucketSec, fromMs) => client().rpc('candles', { p_instrument: id, p_bucket: `${bucketSec} seconds`, p_from: new Date(fromMs).toISOString() }).then(ok);
   async function place(id, side, type, qty, price) {

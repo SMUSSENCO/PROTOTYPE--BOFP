@@ -60,6 +60,17 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     assert.ok(await page.isVisible('#sxCard .sx-ob'));
   });
 
+  await check('trades tab: the list fills the lower part and scrolls with it (no small inner box), so scrolling up does not refresh', async () => {
+    await tab('trades');
+    const r = await page.evaluate(() => {
+      const l = document.querySelector('#sxCard .sx-trades .trl'), pane = document.querySelector('#sxCardBody');
+      return { inner: l.scrollHeight - l.clientHeight, paneScroll: pane.scrollHeight - pane.clientHeight, rows: l.children.length };
+    });
+    assert.equal(r.inner, 0, 'the trade list has no scroll of its own');
+    assert.ok(r.rows >= 30 && r.paneScroll > 0, `rows ${r.rows}, pane scrolls ${r.paneScroll}`);
+    await tab('book');
+  });
+
   await check('no paying with activity tokens in the trade sheet', async () => {
     await page.click('#sxCard [data-trade="buy"]');
     assert.equal(await page.locator('#sxTrade [data-pay]').count(), 0);
