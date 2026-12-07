@@ -56,8 +56,7 @@ async function readTable(page, slug) {
   return rows;
 }
 
-(async () => {
-  const browser = await chromium.launch();
+async function scrapeTables(browser) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 2000 } });
   const out = { fetched_at: new Date().toISOString(), leagues: {}, eurocups: [] };
   try {
@@ -72,12 +71,26 @@ async function readTable(page, slug) {
       console.log(`${comp}: ${rows.length} rows`);
     }
   } finally {
-    await browser.close();
+    await page.close();
   }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
   console.log(`Wrote ${OUT} (fetched_at ${out.fetched_at})`);
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+  return out;
+}
+
+module.exports = { scrapeTables, LEAGUES, EUROCUPS };
+
+if (require.main === module) {
+  (async () => {
+    const browser = await chromium.launch();
+    try {
+      await scrapeTables(browser);
+    } finally {
+      await browser.close();
+    }
+  })().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
