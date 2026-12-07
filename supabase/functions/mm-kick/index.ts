@@ -8,6 +8,8 @@ const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 Deno.serve(async () => {
   const t0 = Date.now();
+  // the bot answers 0.5 s after the trade: the bought volume leaves the book first, then the new orders appear
+  await new Promise((r) => setTimeout(r, 550));
   const r = await fetch(`${url}/rest/v1/rpc/mm_kick`, {
     method: "POST",
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },

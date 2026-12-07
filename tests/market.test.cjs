@@ -82,7 +82,8 @@ async function check(name, fn) {
   let w0, ask0, bid0;
 
   await check('the market comes from the server: 28 stocks, English names, balance of test-1', async () => {
-    assert.match(await p1.textContent('#stocks .sx-banner'), /Сервер · test-1/);
+    assert.equal(await p1.evaluate(() => window.Stocks.account()), 'test-1');
+    assert.equal(await p1.locator('#stocks .sx-banner').count(), 0, 'no status line when connected');
     await p1.click('[data-tab2="market"]'); await p1.click('[data-mkt="stocks"]');
     assert.equal(await p1.locator('#stocks .sx-row').count(), 28);
     assert.ok(await p1.locator('#stocks .sx-row[data-club="Real Madrid"]').count());
@@ -200,8 +201,18 @@ async function check(name, fn) {
     tick();
     assert.equal(+sql(`select count(distinct instrument_id) from orders where account_id = '${acc('mm')}' and status = 'open'`), 28);
     await po.waitForTimeout(3300);
-    assert.equal(await po.locator('#sxBot .mb-row').count(), 28, 'admin table lists every stock');
+    assert.equal(await po.locator('#sxBot .mb-club').count(), 28, 'admin lists every stock as a card');
     assert.match(await po.textContent('#sxBot .mb-top'), /Работает/);
+  });
+
+  await check('the bot\'s orders are marked «M» in the book', async () => {
+    await po.click('#sxBot [data-botclose]');
+    await po.evaluate(c => window.Stocks.openCard(c), CLUB); await po.click('#sxCard [data-dtab="book"]');
+    await po.evaluate(() => window.Stocks.load(true)); await po.waitForTimeout(300);
+    const marked = await po.$$eval('#sxCard .obr', rs => rs.filter(r => r.querySelector('.mmk')).map(r => +r.dataset.p));
+    const mmPrices = sql(`select distinct price from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and status = 'open'`).split('\n').map(Number);
+    assert.ok(marked.length > 0 && marked.every(p => mmPrices.includes(p)), `marked ${marked} vs bot ${mmPrices}`);
+    await po.click('#sxCard [data-cclose]'); await po.click('#stocks [data-bot]'); await po.waitForSelector('#sxBot [data-botsw]');
   });
 
   await check('top-3 stocks: the bot quotes a 0.10 % spread (± 1 coin) around P_mid', async () => {
@@ -217,9 +228,12 @@ async function check(name, fn) {
     sql(`select place_order(${inst}, 'buy', 'market', ${below + 120}, null, '${acc('test-9')}')`);
     assert.equal(sql(`select count(*) from mm.queue where club_id = ${inst}`), '1', 'the trade queued the stock');
     tick();
+    assert.equal(sql(`select count(*) from mm.queue where club_id = ${inst}`), '1', 'the bot waits 0.5 s before answering');
+    await p1.waitForTimeout(600); tick();
     const m1 = +sql(`select p_mid from mm.state where club_id = ${inst}`);
     assert.ok(m1 > m0, `P_mid ${m0} → ${m1}`);
-    assert.equal(sql(`select detail->>'reason' from mm.log where club_id = ${inst} order by id desc limit 1`), 'test');
+    assert.equal(sql(`select detail->>'reason' from mm.log where club_id = ${inst} order by id desc limit 1`), 'trade');
+    assert.equal(sql(`select detail->'after'->>'buyer' from mm.log where club_id = ${inst} order by id desc limit 1`), 'test-9', 'the journal names the trade');
     assert.equal(sql(`select count(*) from trades where id > ${id0} and ((seller_id = '${acc('mm')}' and fee_seller <> 0) or (buyer_id = '${acc('mm')}' and fee_buyer <> 0))`), '0');
   });
 
@@ -228,6 +242,21 @@ async function check(name, fn) {
     assert.equal(sql('select enabled from mm.config'), 'f');
     tick();
     assert.equal(mmOrders(), 0);
+  });
+
+  await check('player limits: one order ≤ 2 % of the club, price inside the day band ±20 %, the page says why', async () => {
+    const S = +sql(`select held from quotes where instrument_id = ${inst}`), max = Math.floor(S * 0.02);
+    const [ref, lo, hi] = sql(`select ref || '|' || lo || '|' || hi from price_band(${inst})`).split('|').map(Number);
+    const t0 = tradesDb(), o0 = +sql('select count(*) from orders');
+    await p2.click('#sxCard [data-trade="buy"]'); await p2.click('#sxTrade [data-ttype="limit"]');
+    await p2.fill('#sxTrade [data-tin="n"]', String(max + 1)); await p2.fill('#sxTrade [data-tin="price"]', String(lo + 1));
+    await p2.click('#sxTrade [data-tgo]'); await p2.waitForTimeout(400);
+    assert.match(await p2.textContent('body'), new RegExp(`не больше ${max.toLocaleString('ru-RU').replace(/\s/g, '\\s')} акций`));
+    await p2.fill('#sxTrade [data-tin="n"]', '1'); await p2.fill('#sxTrade [data-tin="price"]', String(hi + 50));
+    await p2.click('#sxTrade [data-tgo]'); await p2.waitForTimeout(400);
+    assert.match(await p2.textContent('body'), /Цена вне дневного коридора/);
+    await p2.click('#sxTrade [data-tclose]');
+    assert.equal(tradesDb(), t0); assert.equal(+sql('select count(*) from orders'), o0, 'nothing reached the book');
   });
 
   await check('server books balance: wallets = ledger, reserved = open sells, locked = open buys, money and shares conserved', async () => {

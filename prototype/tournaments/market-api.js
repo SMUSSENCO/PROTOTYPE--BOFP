@@ -15,7 +15,14 @@
     'S.L. Benfica': 'sl-benfica', 'Sporting CP': 'sporting-cp', 'Tottenham Hotspur': 'tottenham-hotspur', 'Villarreal': 'villarreal-cf' };
   const ERR = { 'not enough coins': 'Недостаточно коинов', 'not enough free shares': 'Недостаточно свободных акций', 'stock is not trading': 'Торги по акции остановлены',
     'not signed in': 'Нет входа в аккаунт', 'bad order': 'Неверная заявка', 'limit order needs a price': 'Укажите цену', 'owner only': 'только для аккаунта owner' };
-  const ru = e => { const m = (e && e.message) || String(e); return ERR[m] || m; };
+  const fmtN = n => Number(n).toLocaleString('ru-RU');
+  const ru = e => {
+    const m = (e && e.message) || String(e); let x;
+    if ((x = m.match(/^order too large: max (\d+)/))) return `За одну заявку можно не больше ${fmtN(x[1])} акций (2% всех акций клуба)`;
+    if ((x = m.match(/^price outside band (\d+) - (\d+)/))) return `Цена вне дневного коридора: от ${fmtN(x[1])} до ${fmtN(x[2])}`;
+    if ((x = m.match(/^holding limit: max (\d+) shares, you have (\d+)/))) return `Одному игроку можно держать не больше ${fmtN(x[1])} акций клуба (5%), у Вас с заявками уже ${fmtN(x[2])}`;
+    return ERR[m] || m;
+  };
   const ok = r => { if (r.error) throw r.error; return r.data; };
 
   let db = null, who = null, signing = null;
@@ -62,8 +69,8 @@
   // one stock's book, 200 best levels per side (the server returns at most 1000 rows per request)
   const book = async id => {
     const [a, b] = await Promise.all([
-      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'sell').order('price', { ascending: true }).limit(200),
-      client().from('order_book').select('side,price,qty').eq('instrument_id', id).eq('side', 'buy').order('price', { ascending: false }).limit(200),
+      client().from('order_book').select('side,price,qty,mm_qty').eq('instrument_id', id).eq('side', 'sell').order('price', { ascending: true }).limit(200),
+      client().from('order_book').select('side,price,qty,mm_qty').eq('instrument_id', id).eq('side', 'buy').order('price', { ascending: false }).limit(200),
     ].map(p => p.then(ok)));
     return a.concat(b);
   };
