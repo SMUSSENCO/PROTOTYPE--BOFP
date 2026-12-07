@@ -186,8 +186,10 @@ async function main() {
   const merge = (list) => {
     for (const m of list) {
       const old = matches.get(m.id);
-      if (!old) log('tracking:', describe(m));
-      matches.set(m.id, Object.assign(old || { done: false }, m));
+      // a match already over when first seen (e.g. yesterday's) is not re-posted
+      const stale = !old && (isFinished(m) || isOff(m)) && m.kickoff * 1000 < Date.now() - 3 * 3600e3;
+      if (!old) log(stale ? 'already over, not posted:' : 'tracking:', describe(m));
+      matches.set(m.id, Object.assign(old || { done: stale }, m));
     }
   };
 
