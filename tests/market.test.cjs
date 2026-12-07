@@ -222,6 +222,21 @@ async function check(name, fn) {
     assert.ok(Math.abs((ask - bid) - mid * 0.001) <= 2, `ask ${ask} bid ${bid} mid ${mid}`);
   });
 
+  await check('bot orders go up one after another: level 1 at once, the next levels 1–6 s later, the protection at 10 / 20 / 30 s', async () => {
+    const open = () => +sql(`select count(*) from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and status in ('open','partial')`);
+    sql(`select public.cancel_orders(array_agg(id), '${acc('mm')}') from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and status in ('open','partial')`);
+    sql(`delete from mm.pending where club_id = ${inst}`);
+    sql(`select mm.requote(${inst}, 'test', true)`);
+    assert.equal(open(), 2, 'only the best buy and sell go up at once');
+    const near = sql(`select string_agg(distinct round(extract(epoch from due_at - now()))::text, ',' order by round(extract(epoch from due_at - now()))::text) from mm.pending where club_id = ${inst} and kind = 'near'`).split(',').map(Number).sort((a, b) => a - b);
+    const wall = sql(`select string_agg(distinct round(extract(epoch from due_at - now()))::text, ',') from mm.pending where club_id = ${inst} and kind = 'wall'`).split(',').map(Number).sort((a, b) => a - b);
+    assert.deepEqual(near, [1, 2, 3, 4, 5, 6]); assert.deepEqual(wall, [10, 20, 30]);
+    const waiting = +sql(`select count(*) from mm.pending where club_id = ${inst}`);
+    sql(`update mm.pending set due_at = now() - interval '1 second' where club_id = ${inst}`); tick();
+    assert.equal(open(), 2 + waiting, 'when their time comes the rest go up');
+    assert.equal(+sql(`select count(*) from mm.pending where club_id = ${inst}`), 0);
+  });
+
   await check('a player buys from the bot: within one tick it re-quotes, P_mid goes up, and the bot paid no fee', async () => {
     const m0 = +sql(`select p_mid from mm.state where club_id = ${inst}`), id0 = lastTrade();
     const askMM = +sql(`select min(price) from orders where account_id = '${acc('mm')}' and instrument_id = ${inst} and side = 'sell' and status = 'open'`);
@@ -241,7 +256,7 @@ async function check(name, fn) {
   await check('journal: each re-quote shows the removed and the placed bot orders; the 3-second refresh keeps the scroll', async () => {
     await po.click('#sxBot [data-bottab="log"]'); await po.waitForTimeout(3300);
     const txt = await po.textContent('#sxBot .mb-list');
-    assert.match(txt, /Снято:/); assert.match(txt, /Выставлено:/);
+    assert.match(txt, /Снято:/); assert.match(txt, /Выставлено сразу:/); assert.match(txt, /Выставит позже:[\s\S]*через \d+ с/);
     assert.ok(await po.locator('#sxBot .mb-log .ord.del i').count() > 0, 'removed orders are listed one by one');
     const sc = '#sxBot .sx-cb.mb';
     await po.$eval(sc, e => { e.scrollTop = 600; }); await po.waitForTimeout(6600);   // at least one full redraw happens in between (none while scrolling)

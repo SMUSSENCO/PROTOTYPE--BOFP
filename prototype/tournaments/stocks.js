@@ -541,10 +541,14 @@
   }
   const limitText = (a, side) => a.why === 'order' ? `За одну заявку — не больше ${fmt(a.maxOrder)} акц. (2% всех акций клуба)`
     : a.why === 'hold' ? (a.max ? `Можно купить ещё не больше ${fmt(a.max)} акц.: у Вас ${fmt(a.have)} с заявками, а держать можно до ${fmt(a.maxHold)} (3% клуба)` : `Купить больше нельзя: у Вас уже ${fmt(a.have)} акц. с заявками, это предел 3% клуба (${fmt(a.maxHold)})`)
+    : a.why === 'depth' ? (a.max ? `В стакане сейчас только ${fmt(a.max)} акц. ${side === 'buy' ? 'на продажу' : 'на покупку'}` : `В стакане сейчас нет заявок ${side === 'buy' ? 'на продажу' : 'на покупку'}`)
     : a.why === 'free' ? (a.max ? `Свободных акций для продажи: ${fmt(a.max)}` : 'Свободных акций для продажи нет') : '';
   // keeps the quantity inside the limits; returns true when it had to cut it
   function clampQty() {
-    const t = S.trade, a = allowance(CLUB[S.club], t.side);
+    const t = S.trade, c = CLUB[S.club]; let a = allowance(c, t.side);
+    // a market order can take only what is in the book now
+    if (t.type === 'market') { const d = 1e9 - sweep(c, t.side, 1e9, null).left;
+      if (d < a.max) a = { max: d, why: 'depth' }; }
     t.lim = a; t.cut = false;
     if (t.n > a.max) { t.n = a.max; t.cut = true; }
     return t.cut;
@@ -559,13 +563,18 @@
     const short = t.type === 'market' && sw.left > 0;
     const cant = !t.n || (t.type === 'limit' && !t.price) || (t.side === 'sell' ? t.n > owned : sum > BALANCE) || short;
     const why = !t.n && t.lim && t.lim.max === 0 ? limitText(t.lim, t.side) : !t.n ? 'Укажите количество' : t.type === 'limit' && !t.price ? 'Укажите цену' : short ? `В стакане только ${fmt(t.n - sw.left)} акц.` : t.side === 'sell' && t.n > owned ? 'Недостаточно свободных акций' : sum > BALANCE ? 'Недостаточно коинов' : '';
+    // how far a market order moves the price: last level it reaches vs the best price now
+    const best = sw.fills.length ? sw.fills[0].p : 0, last = sw.fills.length ? sw.fills[sw.fills.length - 1].p : 0, got = t.n - sw.left;
+    const move = best ? (last - best) / best : 0;
+    const impact = t.type === 'market' && got && Math.abs(move) >= 0.02
+      ? `Внимание: цена сдвинется на ${move > 0 ? '+' : ''}${(move * 100).toFixed(1).replace('.', ',')}% — с ${fmt(best)} до ${fmt(last)}, средняя ${fmt(Math.round(sw.sum / got))}.` : '';
     const now = t.type === 'limit' && sw.fills.length ? ` Сразу исполнится ${fmt(t.n - sw.left)} акц., остальное встанет в стакан.` : '';
-    return { sum, cant, why, now };
+    return { sum, cant, why, now, impact };
   }
   function tradeFoot() {
     const t = S.trade, p = preview();
-    const lim = t.lim && t.lim.max !== Infinity && t.lim.max > 0 ? `<br><span class="${t.cut ? 'dn' : ''}" data-tlim>${t.cut ? `Столько ${t.side === 'buy' ? 'купить' : 'продать'} нельзя. ` : ''}${limitText(t.lim, t.side)}${t.cut ? ` — поставили ${fmt(t.n)}.` : ''}</span>` : '';
-    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${lim}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
+    const lim = t.lim && t.lim.max !== Infinity && t.lim.max > 0 && (t.cut || t.lim.why !== 'depth') ? `<br><span class="${t.cut ? 'dn' : ''}" data-tlim>${t.cut ? `Столько ${t.side === 'buy' ? 'купить' : 'продать'} нельзя. ` : ''}${limitText(t.lim, t.side)}${t.cut ? ` — поставили ${fmt(t.n)}.` : ''}</span>` : '';
+    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${lim}${p.impact ? `<br><b class="dn" data-timpact>${p.impact}</b>` : ''}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
       <button class="sx-go ${t.side}" data-tgo ${p.cant ? 'disabled' : ''}><span>${fmt(t.n)} акц.</span><b>${t.side === 'buy' ? 'Купить' : 'Продать'}</b><span class="num">${fmt(p.sum, 2)}${COIN()}</span></button>`;
   }
   function tradeSheet() {

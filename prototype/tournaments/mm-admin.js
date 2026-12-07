@@ -9,7 +9,7 @@
   const ago = t => { if (!t) return 'нет данных'; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? `${s} с назад` : s < 5400 ? `${Math.round(s / 60)} мин назад` : `${Math.round(s / 3600)} ч назад`; };
   const LG = { epl: 'АПЛ', bundesliga: 'Бундеслига', laliga: 'Ла Лига', seriea: 'Серия А', ligue1: 'Лига 1', por: 'Португалия' };
   const EC = { ucl: 'ЛЧ', uel: 'ЛЕ', uecl: 'ЛК' };
-  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка' };
+  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки' };
   let D = null, timer = null, busy = false, tab = 'clubs', touched = 0;
 
   async function load() {
@@ -19,6 +19,18 @@
   }
   const head = () => `<div class="sx-ch"><button class="ib" data-botclose aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><span class="ttl">Маркетмейкер</span><span style="width:40px"></span></div>`;
 
+  // every club in one table: what the reference price is made of and where the bot's price is now
+  function overview() {
+    const rows = (D.clubs || []).map(x => {
+      const lg = x.strength == null ? null : x.strength - (+x.ec_bonus || 0), dev = x.p_ref ? x.p_mid / x.p_ref - 1 : 0;
+      return `<tr><td>${crest(x.name)}${esc(x.name)}</td><td class="num">${lg == null ? '—' : fmt(lg, 2)}</td><td class="num">${x.ec_bonus ? fmt(+x.ec_bonus, 2) : '—'}</td>
+        <td class="num">${x.chance == null ? '—' : x.chance >= 0.995 ? '>99%' : pct(x.chance, 0)}</td><td class="num">${fmt(x.base)}</td><td class="num"><b>${fmt(x.p_ref)}</b></td>
+        <td class="num">${fmt(x.p_mid)}</td><td class="num ${dev > 0.005 ? 'up' : dev < -0.005 ? 'dn' : ''}">${dev > 0 ? '+' : ''}${fmt(dev * 100, 1)}%</td></tr>`;
+    }).join('');
+    return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p><div class="w"><table>
+      <thead><tr><th>Клуб</th><th>Лига</th><th>Еврокубки</th><th>Шанс</th><th>Старт</th><th>Опорная</th><th>Бот</th><th>От опорной</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <small>Лига и еврокубки — сила клуба (место в лиге × вес лиги + очки за место в еврокубке). Шанс — вероятность попасть в еврокубки по таблице.</small></div>`;
+  }
   function draw() {
     const c = D.config, r = D.reaction || {}, w = D.wallet || {}, f = D.feeds || {};
     // one card per stock, every number with a plain label
@@ -33,7 +45,6 @@
       const kS = k(x.strength, x.strength0), kE = k(x.e, x.e0);
       const sLeague = x.strength == null ? null : x.strength - (+x.ec_bonus || 0);
       const cor = +D.config.corridor || 0.3, ref = +x.p_ref || 0;
-      const walls = [0.1, 0.2, 0.3];
       const row = (name, val, note) => `<div class="fx"><span>${name}</span><b class="num">${val}</b><small>${note}</small></div>`;
       return `<div class="mb-club">
         <div class="h">${crest(x.name)}<b>${esc(x.name)}</b><small>${LG[x.league] || x.league} · #${x.rank} по цене · спред ${pct(x.spread)}</small></div>
@@ -50,7 +61,6 @@
           ${row('= опорная цена', fmt(x.p_ref), `${fmt(x.base)} × ${fmt(kS, 3)} × ${fmt(kE, 3)}`)}
         </div>
         <p class="ch">Коридор ±${fmt(cor * 100)}% от опорной: ${fmt(ref * (1 - cor))} – ${fmt(ref * (1 + cor))}. Внутри игроки торгуют свободно.</p>
-        <p class="ch">Большие заявки бота (стенки), чтобы цену не утащили далеко: продажа по ${walls.map(w => fmt(Math.ceil(ref * (1 + w)))).join(' / ')}, покупка по ${walls.map(w => fmt(Math.floor(ref * (1 - w)))).join(' / ')}</p>
         <div class="inv"><span>Запас бота: <b class="num">${fmt(x.q_now)}</b> акц., норма ${fmt(x.q_target)} (2%), максимум ${fmt(Math.floor(x.s_total * 0.03))} (3%)</span>
           <i class="qbar"><i class="${qv < 0 ? 'neg' : 'pos'}" style="width:${qw}%;${qv < 0 ? 'right:50%' : 'left:50%'}"></i></i><small>${inv}</small></div></div>`;
     }).join('');
@@ -67,12 +77,18 @@
       const added = put.filter(o => { if (left[key(o)]) { left[key(o)]--; return false; } return true; });
       const gone = (rem || []).filter(o => { if (left[key(o)] > 0) { left[key(o)]--; return true; } return false; });
       const same = put.length - added.length;
-      const orders = rem == null
+      const chipL = ([side, p, n, sec]) => `<i class="${side === 'sell' ? 's' : 'b'}">${side === 'sell' ? 'продажа' : 'покупка'} ${fmt(n)} × ${fmt(p)} · через ${fmt(sec)} с</i>`;
+      const orders = d.placed_now ? (rem && rem.length ? `<span class="ord del"><b>Снято:</b>${rem.map(chip).join('')}</span>` : '<span class="ord"><b>Снято:</b> ничего</span>')
+          + (d.placed_now.length ? `<span class="ord"><b>Выставлено сразу:</b>${d.placed_now.map(chip).join('')}</span>` : '')
+          + ((d.later || []).length ? `<span class="ord"><b>Выставит позже:</b>${d.later.map(chipL).join('')}</span>` : '')
+          + (d.kept ? `<span class="ord"><b>Оставлено как было:</b> ${fmt(d.kept)} заявок</span>` : '')
+        : rem == null
         ? `<span class="ord"><b>Выставлено:</b>${put.map(chip).join('')}</span>`
         : `${gone.length ? `<span class="ord del"><b>Снято:</b>${gone.map(chip).join('')}</span>` : '<span class="ord"><b>Снято:</b> ничего</span>'}`
           + `${added.length ? `<span class="ord"><b>Выставлено:</b>${added.map(chip).join('')}</span>` : '<span class="ord"><b>Выставлено:</b> ничего нового</span>'}`
           + (same ? `<span class="ord"><b>Без изменений:</b> ${same} заявок</span>` : '');
-      const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · центр ${fmt(d.center ?? d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} · снято ${d.cancelled}, выставлено ${d.placed}${orders}`
+      const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · центр ${fmt(d.center ?? d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} ${orders}`
+        : l.action === 'later' ? `<span class="ord"><b>Выставлено по таймеру:</b>${(d.placed || []).map(([side, p, n, k]) => chip([side, p, n]).replace('</i>', k === 'wall' ? ' · страховка</i>' : '</i>')).join('')}</span>`
         : l.action === 'buyout' ? `${fmt(d.shares)} акц. за ${fmt(d.coins)} коинов, начислено ${fmt(d.credited)}`
         : l.action === 'ingest' ? `строк таблиц ${d.table_rows}, еврокубки ${d.eurocups}, лайв ${d.live}`
         : l.action === 'interest' ? 'обновлён множитель интереса (раз в сутки)' : l.action === 'error' ? esc(d.error || '') : l.action === 'stopped' ? `снято ${d.cancelled}` : esc(d.by || '');
@@ -87,9 +103,9 @@
         <div><small>Коины бота</small><b class="num">${fmt((w.available || 0) / 100)}</b><small>в заявках ${fmt((w.locked || 0) / 100)}</small></div>
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
       </div>
-      <p class="mb-note"><b>Опорная цена</b> = цена рынка на старте × во сколько раз изменилась сила клуба × во сколько раз изменился шанс на еврокубки (не ниже 30%). <b>Цена бота</b> — центр его заявок: после каждой сделки игрока встаёт на её цену; без сделок ползёт к опорной не быстрее 1% в час; голы сдвигают сразу. Вокруг опорной — коридор ±${fmt(c.corridor * 100)}%: к краям бот ставит всё больше акций, самые большие стенки на ±30%. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%; лишние он продаёт подешевле, недостающие покупает подороже.</p>
+      <p class="mb-note"><b>Опорная цена</b> = цена рынка на старте × во сколько раз изменилась сила клуба × во сколько раз изменился множитель шанса на еврокубки. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
-      ${tab === 'clubs' ? `<div class="mb-list">${clubs}</div>`
+      ${tab === 'clubs' ? `${overview()}<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}
     </div>`;
     const sc2 = q('#sxBot .sx-cb.mb'); if (sc2 && top) sc2.scrollTop = top;

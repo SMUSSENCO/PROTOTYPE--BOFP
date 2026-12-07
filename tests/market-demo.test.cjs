@@ -71,6 +71,33 @@ const num = s => +String(s).replace(/[^\d]/g, '');
     await tab('book');
   });
 
+  await check('market order: more than the book holds is cut to the book, and a big move of the price is warned about', async () => {
+    await page.click('#sxCard [data-trade="sell"]'); await page.waitForTimeout(400);
+    await page.fill('#sxTrade [data-tin="n"]', '999999');
+    const n = +(await page.inputValue('#sxTrade [data-tin="n"]'));
+    const foot = await page.textContent('#sxTFoot');
+    assert.ok(n > 0 && n < 999999, `cut to ${n}`);
+    assert.match(foot, /Столько продать нельзя/);
+    assert.match(foot, /В стакане сейчас только \d+ акц\. на покупку/);
+    await page.fill('#sxTrade [data-tin="n"]', String(n));
+    if (/Внимание: цена сдвинется/.test(await page.textContent('#sxTFoot'))) assert.match(await page.textContent('#sxTFoot'), /средняя \d/);
+    await page.click('#sxTrade [data-tclose]'); await page.waitForTimeout(450);
+  });
+
+  await check('a sheet follows the finger: dragged down it closes', async () => {
+    await page.click('#sxCard [data-trade="buy"]'); await page.waitForTimeout(450);
+    assert.ok(await page.evaluate(() => document.querySelector('#sxTrade').classList.contains('show')));
+    await page.evaluate(() => {
+      const el = document.querySelector('#sxTrade .sx-mh'), r = el.getBoundingClientRect();
+      const t = y => new Touch({ identifier: 1, target: el, clientX: r.left + 60, clientY: y });
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(r.top + 10)] }));
+      for (let i = 1; i <= 12; i++) el.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, cancelable: true, touches: [t(r.top + 10 + i * 25)] }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [] }));
+    });
+    await page.waitForTimeout(450);
+    assert.ok(!(await page.evaluate(() => document.querySelector('#sxTrade').classList.contains('show'))), 'the sheet closed');
+  });
+
   await check('no paying with activity tokens in the trade sheet', async () => {
     await page.click('#sxCard [data-trade="buy"]');
     assert.equal(await page.locator('#sxTrade [data-pay]').count(), 0);

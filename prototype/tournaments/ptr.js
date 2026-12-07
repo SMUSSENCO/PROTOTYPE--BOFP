@@ -52,3 +52,48 @@
   document.addEventListener('touchend', end);
   document.addEventListener('touchcancel', end);
 })();
+
+/* Bottom sheets follow the finger: drag down to close, drag up to open them to full height.
+   A drag starts only when the touched list inside the sheet is at its top, so lists still scroll. */
+(() => {
+  const SHEETS = '.sx-sheet.show, .tn-sheet.show';
+  const CLOSE = '[data-tclose], [data-oclose], [data-mclose], [data-qclose], [data-close]';
+  let sh = null, y0 = 0, x0 = 0, dy = 0, drag = false;
+  const scrolledInside = (t, root) => { for (let a = t; a && a !== root; a = a.parentElement) if (a.scrollTop > 0) return true; return root.scrollTop > 0; };
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const s = e.target.closest(SHEETS);
+    if (!s || e.target.closest('input, textarea, [data-chart]') || scrolledInside(e.target, s)) return;
+    sh = s; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; drag = false;
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!sh) return;
+    const t = e.touches[0], d = t.clientY - y0;
+    if (!drag) {
+      if (Math.abs(t.clientX - x0) > Math.abs(d) && Math.abs(t.clientX - x0) > 10) { sh = null; return; }
+      if (Math.abs(d) < 10) return;
+      if (d > 0 && scrolledInside(e.target, sh)) { sh = null; return; }
+      drag = true; sh.style.transition = 'none';
+    }
+    e.preventDefault();
+    dy = d > 0 ? d - 10 : (d + 10) * 0.35;   // up feels heavier: the sheet only grows
+    sh.style.transform = `translate(-50%, ${Math.max(dy, -60)}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (!sh) return;
+    const s = sh; sh = null;
+    s.style.transition = ''; s.style.transform = '';
+    if (!drag) return;
+    drag = false;
+    if (dy > Math.min(140, s.offsetHeight * 0.28)) {
+      const b = s.querySelector(CLOSE);
+      if (b) b.click(); else s.classList.remove('show');
+      s.classList.remove('tall');
+    } else if (dy < -25) s.classList.add('tall');
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+  // a sheet opens at its own height again next time
+  new MutationObserver(ms => ms.forEach(m => { const t = m.target; if (t.classList.contains('tall') && !t.classList.contains('show')) t.classList.remove('tall'); }))
+    .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+})();
