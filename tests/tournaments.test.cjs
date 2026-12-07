@@ -572,7 +572,7 @@ async function check(name, fn) {
       assert.match(await page.locator('#sxCard .sx-own').innerText(), /Ваши акции[\s\S]*388[\s\S]*В резерве[\s\S]*12[\s\S]*У игроков[\s\S]*Топ-3/i);
       assert.match(await page.locator('#sxCard .sx-q4').innerText(), /Макс[\s\S]*Мин[\s\S]*Покупка[\s\S]*Продажа/, 'clear quote labels');
       assert.match(await page.locator('#sxCard .sx-tasks').innerText(), /Задания[\s\S]*Месяц\s*0\/12[\s\S]*Квартал\s*3\/36/, 'unfinished dividend tasks under the name');
-      assert.equal(await page.locator('#sxCard [data-dtab="chart"]').getAttribute('aria-selected'), 'true', 'a stock opens on the chart');
+      assert.equal(await page.locator('#sxCard [data-dtab="book"]').getAttribute('aria-selected'), 'true', 'a stock opens on the order book');
       await page.locator('#sxCard [data-dtab="chart"]').click();
       { await page.locator('#sxCard .sx-cw .plot').evaluate(e => e.scrollIntoView({ block: 'center' })); const plot = await page.locator('#sxCard .sx-cw .plot').boundingBox();
         assert.ok(await page.locator('#sxCard .sx-cw .gy').count() >= 3 && await page.locator('#sxCard .sx-cw .dates span').count() === 3, 'price lines and dates');
