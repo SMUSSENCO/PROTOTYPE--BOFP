@@ -1,5 +1,5 @@
 {
- "fetched_at": "2026-12-07T20:16:33.567Z",
+ "fetched_at": "2026-12-07T20:31:35.060Z",
  "leagues": {
   "epl": [
    [
@@ -418,13 +418,13 @@
    ],
    [
     11,
-    "Cagliari",
+    "Genoa",
     14,
-    19
+    17
    ],
    [
     12,
-    "Genoa",
+    "Cagliari",
     14,
     17
    ],
@@ -448,15 +448,15 @@
    ],
    [
     16,
-    "Venezia",
+    "Fiorentina",
     14,
     10
    ],
    [
     17,
-    "Fiorentina",
+    "Venezia",
     14,
-    9
+    10
    ],
    [
     18,
@@ -638,26 +638,26 @@
    ],
    [
     9,
-    "Famalicao",
+    "Alverca",
     13,
     16
    ],
    [
     10,
-    "Alverca",
-    12,
-    15
+    "Famalicao",
+    13,
+    16
    ],
    [
     11,
-    "Estrela",
+    "Moreirense",
     13,
-    14
+    15
    ],
    [
     12,
-    "Moreirense",
-    12,
+    "Estrela",
+    13,
     14
    ],
    [
