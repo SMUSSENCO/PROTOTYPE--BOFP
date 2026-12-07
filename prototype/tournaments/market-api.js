@@ -62,9 +62,11 @@
       c.from('holdings').select('instrument_id,qty,reserved,avg_cost'),
       c.from('orders').select('id,instrument_id,side,type,price,qty,filled,status,locked,created_at').order('id', { ascending: false }).limit(500),
     ].map(p => p.then(ok)));
+    // watchlist on the server (it also feeds the bot's «interest» signal); an older server without the table gives an empty list
+    const wl = await c.from('watchlist').select('instrument_id').then(r => r.error ? [] : r.data);
     const ids = orders.filter(o => o.filled > 0).map(o => o.id);
     const fills = ids.length ? ok(await c.from('order_events').select('order_id,qty,price,created_at').eq('kind', 'fill').in('order_id', ids).order('id')) : [];
-    return { quotes, account: acc, wallet: wallet || { available: 0, locked: 0 }, holdings, orders, fills };
+    return { quotes, watch: wl.map(w => w.instrument_id), account: acc, wallet: wallet || { available: 0, locked: 0 }, holdings, orders, fills };
   }
   // one stock's book, 200 best levels per side (the server returns at most 1000 rows per request)
   const book = async id => {
@@ -94,8 +96,14 @@
         .subscribe(st => onState && onState(st));
     } catch (e) { onState && onState('ERROR'); }
   }
+  async function watchSet(id, on) {
+    await signIn(); const c = client();
+    if (!on) return ok(await c.from('watchlist').delete().eq('instrument_id', id));
+    const { data } = await c.from('accounts').select('id').maybeSingle();
+    return ok(await c.from('watchlist').upsert({ account_id: data.id, instrument_id: id }, { onConflict: 'account_id,instrument_id', ignoreDuplicates: true }));
+  }
   // owner only: the market maker's admin screen
   async function mmAdmin() { await signIn(); return ok(await client().rpc('mm_admin')); }
   async function mmSet(on) { await signIn(); return ok(await client().rpc('mm_admin_set', { p_enabled: on })); }
-  window.Market = { URL, CREST, signIn, snapshot, book, trades, holders, candles, place, cancel, live, mmAdmin, mmSet, ru, who: () => who };
+  window.Market = { URL, CREST, signIn, snapshot, book, trades, holders, candles, place, cancel, live, watchSet, mmAdmin, mmSet, ru, who: () => who };
 })();
