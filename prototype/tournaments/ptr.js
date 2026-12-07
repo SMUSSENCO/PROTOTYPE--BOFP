@@ -19,6 +19,8 @@
     const n = e.target.closest(LISTS);
     // sheets and pop-ups over the screen keep their own gestures
     if (!n || !visible(n) || n.scrollTop > 0 || e.target.closest('.sx-sheet, .tn-sheet, [data-chart], input')) return;
+    // a list inside the list that is not at its top scrolls up first, it does not refresh the screen
+    for (let a = e.target; a && a !== n; a = a.parentElement) if (a.scrollTop > 0) return;
     el = n; y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; pulling = false;
   }, { passive: true });
 

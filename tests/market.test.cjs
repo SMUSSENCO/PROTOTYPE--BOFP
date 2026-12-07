@@ -237,6 +237,18 @@ async function check(name, fn) {
     assert.equal(sql(`select count(*) from trades where id > ${id0} and ((seller_id = '${acc('mm')}' and fee_seller <> 0) or (buyer_id = '${acc('mm')}' and fee_buyer <> 0))`), '0');
   });
 
+  await check('journal: each re-quote shows the removed and the placed bot orders; the 3-second refresh keeps the scroll', async () => {
+    await po.click('#sxBot [data-bottab="log"]'); await po.waitForTimeout(3300);
+    const txt = await po.textContent('#sxBot .mb-list');
+    assert.match(txt, /Снято:/); assert.match(txt, /Выставлено:/);
+    assert.ok(await po.locator('#sxBot .mb-log .ord.del i').count() > 0, 'removed orders are listed one by one');
+    const sc = '#sxBot .sx-cb.mb';
+    await po.$eval(sc, e => { e.scrollTop = 600; }); await po.waitForTimeout(6600);   // at least one full redraw happens in between (none while scrolling)
+    const top = await po.$eval(sc, e => e.scrollTop);
+    assert.ok(top > 500, `scroll kept after refresh: ${top}`);
+    await po.click('#sxBot [data-bottab="clubs"]');
+  });
+
   await check('owner switches it off: every bot order leaves the book', async () => {
     await po.click('#sxBot [data-botsw]'); await po.waitForTimeout(500);
     assert.equal(sql('select enabled from mm.config'), 'f');
