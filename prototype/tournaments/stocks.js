@@ -527,6 +527,29 @@
   function closePlayer() { q('#sxPlayer').classList.remove('show'); S.player = null; }
 
   /* ---------- buy / sell sheet ---------- */
+  // the server's player limits, checked while typing: one order ≤ 2 % of the club's shares; one player holds ≤ 3 %
+  // (shares held + open buy orders); a sale needs free shares
+  const ORDER_MAX = 0.02, HOLD_MAX = 0.03;
+  function allowance(c, side) {
+    const owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
+    if (!c.held) return side === 'sell' ? { max: Math.max(0, owned), why: 'free' } : { max: Infinity };
+    const maxOrder = Math.max(1, Math.floor(c.held * ORDER_MAX)), maxHold = Math.floor(c.held * HOLD_MAX);
+    if (side === 'sell') return owned < maxOrder ? { max: Math.max(0, owned), why: 'free' } : { max: maxOrder, why: 'order', maxOrder };
+    const have = (MINE[c.n] ? MINE[c.n].q : 0) + ORDERS.filter(o => o.club === c.n && o.side === 'buy' && o.st === 'active' && o.type !== 'market').reduce((a, o) => a + o.qty - o.done, 0);
+    const room = Math.max(0, maxHold - have);
+    return room < maxOrder ? { max: room, why: 'hold', maxHold, have } : { max: maxOrder, why: 'order', maxOrder };
+  }
+  const limitText = (a, side) => a.why === 'order' ? `За одну заявку — не больше ${fmt(a.maxOrder)} акц. (2% всех акций клуба)`
+    : a.why === 'hold' ? (a.max ? `Можно купить ещё не больше ${fmt(a.max)} акц.: у Вас ${fmt(a.have)} с заявками, а держать можно до ${fmt(a.maxHold)} (3% клуба)` : `Купить больше нельзя: у Вас уже ${fmt(a.have)} акц. с заявками, это предел 3% клуба (${fmt(a.maxHold)})`)
+    : a.why === 'free' ? (a.max ? `Свободных акций для продажи: ${fmt(a.max)}` : 'Свободных акций для продажи нет') : '';
+  // keeps the quantity inside the limits; returns true when it had to cut it
+  function clampQty() {
+    const t = S.trade, a = allowance(CLUB[S.club], t.side);
+    t.lim = a; t.cut = false;
+    if (t.n > a.max) { t.n = a.max; t.cut = true; }
+    return t.cut;
+  }
+
   // what the order would cost now: a market order walks the book, a limit order rests at its price
   function preview() {
     const t = S.trade, c = CLUB[S.club], owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
@@ -535,16 +558,18 @@
     const sum = gross * (t.side === 'buy' ? 1 + FEE : 1 - FEE);
     const short = t.type === 'market' && sw.left > 0;
     const cant = !t.n || (t.type === 'limit' && !t.price) || (t.side === 'sell' ? t.n > owned : sum > BALANCE) || short;
-    const why = !t.n ? 'Укажите количество' : t.type === 'limit' && !t.price ? 'Укажите цену' : short ? `В стакане только ${fmt(t.n - sw.left)} акц.` : t.side === 'sell' && t.n > owned ? 'Недостаточно свободных акций' : sum > BALANCE ? 'Недостаточно коинов' : '';
+    const why = !t.n && t.lim && t.lim.max === 0 ? limitText(t.lim, t.side) : !t.n ? 'Укажите количество' : t.type === 'limit' && !t.price ? 'Укажите цену' : short ? `В стакане только ${fmt(t.n - sw.left)} акц.` : t.side === 'sell' && t.n > owned ? 'Недостаточно свободных акций' : sum > BALANCE ? 'Недостаточно коинов' : '';
     const now = t.type === 'limit' && sw.fills.length ? ` Сразу исполнится ${fmt(t.n - sw.left)} акц., остальное встанет в стакан.` : '';
     return { sum, cant, why, now };
   }
   function tradeFoot() {
     const t = S.trade, p = preview();
-    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
+    const lim = t.lim && t.lim.max !== Infinity && t.lim.max > 0 ? `<br><span class="${t.cut ? 'dn' : ''}" data-tlim>${t.cut ? `Столько ${t.side === 'buy' ? 'купить' : 'продать'} нельзя. ` : ''}${limitText(t.lim, t.side)}${t.cut ? ` — поставили ${fmt(t.n)}.` : ''}</span>` : '';
+    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${lim}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
       <button class="sx-go ${t.side}" data-tgo ${p.cant ? 'disabled' : ''}><span>${fmt(t.n)} акц.</span><b>${t.side === 'buy' ? 'Купить' : 'Продать'}</b><span class="num">${fmt(p.sum, 2)}${COIN()}</span></button>`;
   }
   function tradeSheet() {
+    if (S.trade && S.trade.n) clampQty();
     const t = S.trade, c = CLUB[S.club], qt = quotes(c), owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
     q('#sxTrade').innerHTML = `<div class="sx-mh"><span class="ttl">${crest(c.n)}${esc(c.n)}</span><button class="ib" data-tclose aria-label="Закрыть">${ICO.close}</button></div>
       <div class="sx-q4">${[['Макс.', qt.high], ['Мин.', qt.low], ['Покупка', qt.bid, 'up'], ['Продажа', qt.ask, 'dn']].map(([l, v, tn]) => `<div><span>${l}</span><b class="num ${tn || ''}">${fmt(v)}</b></div>`).join('')}</div>
@@ -730,7 +755,9 @@
       const f = e.target.closest('[data-tin]'); if (!f || !S.trade) return;
       const digits = f.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 9);
       if (f.value !== digits) f.value = digits;
-      S.trade[f.dataset.tin] = +digits || 0; tradeFoot();
+      S.trade[f.dataset.tin] = +digits || 0;
+      if (f.dataset.tin === 'n') { const was = S.trade.n; clampQty(); if (S.trade.n !== was) f.value = String(S.trade.n || ''); }
+      tradeFoot();
     });
     q('#sxTrade').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-tin]')) e.target.blur(); });
     q('#sxScrim').addEventListener('click', () => { closeTrade(); closeModal(); closeOrder(); });
