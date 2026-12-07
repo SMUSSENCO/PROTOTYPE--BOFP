@@ -20,7 +20,7 @@
     const m = (e && e.message) || String(e); let x;
     if ((x = m.match(/^order too large: max (\d+)/))) return `За одну заявку можно не больше ${fmtN(x[1])} акций (2% всех акций клуба)`;
     if ((x = m.match(/^price outside band (\d+) - (\d+)/))) return `Цена вне дневного коридора: от ${fmtN(x[1])} до ${fmtN(x[2])}`;
-    if ((x = m.match(/^holding limit: max (\d+) shares, you have (\d+)/))) return `Одному игроку можно держать не больше ${fmtN(x[1])} акций клуба (5%), у Вас с заявками уже ${fmtN(x[2])}`;
+    if ((x = m.match(/^holding limit: max (\d+) shares, you have (\d+)/))) return `Одному игроку можно держать не больше ${fmtN(x[1])} акций клуба (3%), у Вас с заявками уже ${fmtN(x[2])}`;
     return ERR[m] || m;
   };
   const ok = r => { if (r.error) throw r.error; return r.data; };
