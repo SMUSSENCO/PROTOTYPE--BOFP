@@ -20,13 +20,21 @@
 
   function draw() {
     const c = D.config, r = D.reaction || {}, w = D.wallet || {}, f = D.feeds || {};
+    // one card per stock, every number with a plain label
     const clubs = (D.clubs || []).map(x => {
       const qv = +x.q || 0, qw = Math.min(50, Math.abs(qv) * 50);
-      return `<div class="mb-row"><span class="nm">${crest(x.name)}<b>${esc(x.name)}</b><small>${LG[x.league] || x.league} · #${x.rank} · спред ${pct(x.spread)}</small></span>
-        <span class="num">${fmt(x.p_fair)}<small>${x.p_base ? `база ${fmt(x.p_base)}` : 'цена рынка'}</small></span>
-        <span class="num">${fmt(x.p_mid)}<small>${fmt(x.bid)} / ${fmt(x.ask)}</small></span>
-        <span class="num"><i class="qbar"><i class="${qv < 0 ? 'neg' : 'pos'}" style="width:${qw}%;${qv < 0 ? `right:50%` : `left:50%`}"></i></i>${fmt(qv, 2)}<small>${fmt(x.q_now)} / ${fmt(x.q_target)}</small></span>
-        <span class="num">${x.table ? `${x.table.pos} м · ${x.table.points} о` : '—'}<small>${x.chance == null ? 'нет таблицы' : `шанс ${pct(x.chance, 0)}`}${x.ec ? ` · ${EC[x.ec.comp]} ${x.ec.pos}` : ''}</small></span></div>`;
+      const inv = qv > 0.05 ? `излишек ${fmt(qv * 100)}% → снижает цену, чтобы продать` : qv < -0.05 ? `нехватка ${fmt(-qv * 100)}% → поднимает цену, чтобы купить` : 'в норме';
+      const chance = x.chance == null ? 'нет таблицы — держит цену рынка' : `шанс на еврокубки ${pct(x.chance, 0)}${x.chance < 0.5 ? ' → цена снижена' : ''}`;
+      return `<div class="mb-club">
+        <div class="h">${crest(x.name)}<b>${esc(x.name)}</b><small>${LG[x.league] || x.league} · место по цене #${x.rank} · спред ${pct(x.spread)}</small></div>
+        <div class="g">
+          <span><small>Цель по формуле</small><b class="num">${fmt(x.p_fair)}</b><small>${x.p_base ? `(лига) ${fmt(x.p_base)}` : 'цена рынка'}</small></span>
+          <span><small>Цена бота сейчас</small><b class="num">${fmt(x.p_mid)}</b><small>коридор дня ±${fmt(D.config.corridor * 100)}% от ${fmt(x.anchor)}</small></span>
+          <span><small>Таблица</small><b class="num">${x.table ? `${x.table.pos} место · ${x.table.points} очк.` : '—'}</b><small>${x.ec ? `${EC[x.ec.comp]}: ${x.ec.pos} место` : 'нет в еврокубках'}</small></span>
+        </div>
+        <div class="inv"><span>Запас бота: <b class="num">${fmt(x.q_now)}</b> акц. из нормы ${fmt(x.q_target)} (макс. 3% = ${fmt(Math.floor(x.s_total * 0.03))})</span>
+          <i class="qbar"><i class="${qv < 0 ? 'neg' : 'pos'}" style="width:${qw}%;${qv < 0 ? 'right:50%' : 'left:50%'}"></i></i><small>${inv}</small></div>
+        <p class="ch">${chance}</p></div>`;
     }).join('');
     const log = (D.log || []).map(l => {
       const d = l.detail || {};
@@ -47,9 +55,9 @@
         <div><small>Коины бота</small><b class="num">${fmt((w.available || 0) / 100)}</b><small>в заявках ${fmt((w.locked || 0) / 100)}</small></div>
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
       </div>
-      <p class="mb-note">Цена: P_fair = средняя цена × сила / средняя сила × шанс на еврокубки (без таблицы — цена рынка). P_mid сдвигается от перекоса запаса q, не дальше ±${fmt(c.corridor * 100)}% в сутки. Запас: ${fmt(c.target_share * 100)}% акций, в сетке ${fmt(c.book_share * 100)}%.</p>
+      <p class="mb-note"><b>Цель по формуле</b> — куда бот ведёт цену: место в таблице × вес лиги + еврокубки, со скидкой, если шанс на еврокубки ниже 50%. <b>(лига)</b> — та же цена без скидки за шансы. <b>Цена бота</b> — центр его заявок; к цели идёт не быстрее ±${fmt(c.corridor * 100)}% в день. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%; лишние он продаёт подешевле, недостающие покупает подороже.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
-      ${tab === 'clubs' ? `<div class="mb-th"><span>Клуб</span><span>P_fair</span><span>P_mid<small>покупка / продажа</small></span><span>Перекос q<small>запас / цель</small></span><span>Таблица</span></div><div class="mb-list">${clubs}</div>`
+      ${tab === 'clubs' ? `<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}
     </div>`;
   }

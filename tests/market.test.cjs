@@ -201,7 +201,7 @@ async function check(name, fn) {
     tick();
     assert.equal(+sql(`select count(distinct instrument_id) from orders where account_id = '${acc('mm')}' and status = 'open'`), 28);
     await po.waitForTimeout(3300);
-    assert.equal(await po.locator('#sxBot .mb-row').count(), 28, 'admin table lists every stock');
+    assert.equal(await po.locator('#sxBot .mb-club').count(), 28, 'admin lists every stock as a card');
     assert.match(await po.textContent('#sxBot .mb-top'), /Работает/);
   });
 
@@ -242,6 +242,21 @@ async function check(name, fn) {
     assert.equal(sql('select enabled from mm.config'), 'f');
     tick();
     assert.equal(mmOrders(), 0);
+  });
+
+  await check('player limits: one order ≤ 2 % of the club, price inside the day band ±20 %, the page says why', async () => {
+    const S = +sql(`select held from quotes where instrument_id = ${inst}`), max = Math.floor(S * 0.02);
+    const [ref, lo, hi] = sql(`select ref || '|' || lo || '|' || hi from price_band(${inst})`).split('|').map(Number);
+    const t0 = tradesDb(), o0 = +sql('select count(*) from orders');
+    await p2.click('#sxCard [data-trade="buy"]'); await p2.click('#sxTrade [data-ttype="limit"]');
+    await p2.fill('#sxTrade [data-tin="n"]', String(max + 1)); await p2.fill('#sxTrade [data-tin="price"]', String(lo + 1));
+    await p2.click('#sxTrade [data-tgo]'); await p2.waitForTimeout(400);
+    assert.match(await p2.textContent('body'), new RegExp(`не больше ${max.toLocaleString('ru-RU').replace(/\s/g, '\\s')} акций`));
+    await p2.fill('#sxTrade [data-tin="n"]', '1'); await p2.fill('#sxTrade [data-tin="price"]', String(hi + 50));
+    await p2.click('#sxTrade [data-tgo]'); await p2.waitForTimeout(400);
+    assert.match(await p2.textContent('body'), /Цена вне дневного коридора/);
+    await p2.click('#sxTrade [data-tclose]');
+    assert.equal(tradesDb(), t0); assert.equal(+sql('select count(*) from orders'), o0, 'nothing reached the book');
   });
 
   await check('server books balance: wallets = ledger, reserved = open sells, locked = open buys, money and shares conserved', async () => {
