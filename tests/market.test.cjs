@@ -180,9 +180,10 @@ async function check(name, fn) {
   await check('the server rejects what the account cannot pay or deliver, and the page says why', async () => {
     const t0 = tradesDb();
     await p2.click('#sxCard [data-trade="sell"]'); await p2.click('#sxTrade [data-ttype="limit"]');
-    await p2.fill('#sxTrade [data-tin="n"]', String(held('test-2')[0] - held('test-2')[1] + 1));
-    assert.ok(await p2.isDisabled('#sxTrade [data-tgo]'), 'selling more than the free shares is blocked');
-    assert.match(await p2.textContent('#sxTrade'), /Недостаточно свободных акций/);
+    const free = held('test-2')[0] - held('test-2')[1], S = +sql(`select held from quotes where instrument_id = ${inst}`);
+    await p2.fill('#sxTrade [data-tin="n"]', String(free + 1));
+    assert.equal(await p2.inputValue('#sxTrade [data-tin="n"]'), String(Math.min(free, Math.floor(S * 0.02))), 'more than the free shares is cut to the free shares');
+    assert.match(await p2.textContent('#sxTFoot'), /Столько продать нельзя/);
     await p2.click('#sxTrade [data-tclose]');
     let err = ''; try { sql(`select place_order(${inst}, 'buy', 'limit', 100000, 99999, '${acc('test-3')}')`); } catch (e) { err = e.message; }
     assert.match(err, /not enough coins/); assert.equal(tradesDb(), t0);
@@ -256,15 +257,22 @@ async function check(name, fn) {
     assert.equal(mmOrders(), 0);
   });
 
-  await check('player limits: one order ≤ 2 % of the club (the page says why); a price far outside the bot corridor is not blocked', async () => {
-    const S = +sql(`select held from quotes where instrument_id = ${inst}`), max = Math.floor(S * 0.02);
+  await check('player limits while typing: more than allowed is cut to the allowed amount with a note (2 % per order, 3 % per player); a far price is not blocked', async () => {
+    const S = +sql(`select held from quotes where instrument_id = ${inst}`), max = Math.floor(S * 0.02), hold = Math.floor(S * 0.03);
+    const have = +sql(`select coalesce((select qty from holdings h join accounts a on a.id = h.account_id where a.login = 'test-2' and h.instrument_id = ${inst}), 0)
+      + coalesce((select sum(qty - filled) from orders o join accounts a on a.id = o.account_id where a.login = 'test-2' and o.instrument_id = ${inst} and side = 'buy' and status in ('open','partial')), 0)`);
+    const allowed = Math.min(max, Math.max(0, hold - have));
     const ref = Math.round(+sql(`select coalesce(p_ref, 0) from mm.state where club_id = ${inst}`) || +sql(`select coalesce(bid, last) from quotes where instrument_id = ${inst}`));
     const t0 = tradesDb(), o0 = +sql('select count(*) from orders');
     await p2.click('#sxCard [data-trade="buy"]'); await p2.click('#sxTrade [data-ttype="limit"]');
-    await p2.fill('#sxTrade [data-tin="n"]', String(max + 1)); await p2.fill('#sxTrade [data-tin="price"]', String(Math.round(ref * 0.9)));
-    await p2.click('#sxTrade [data-tgo]'); await p2.waitForTimeout(400);
-    assert.match(await p2.textContent('body'), new RegExp(`не больше ${max.toLocaleString('ru-RU').replace(/\s/g, '\\s')} акций`));
-    assert.equal(tradesDb(), t0); assert.equal(+sql('select count(*) from orders'), o0, 'the too-large order did not reach the book');
+    await p2.fill('#sxTrade [data-tin="price"]', String(Math.round(ref * 0.9)));
+    await p2.fill('#sxTrade [data-tin="n"]', String(max + 50));
+    assert.equal(await p2.inputValue('#sxTrade [data-tin="n"]'), String(allowed), 'the field is cut to what may be bought');
+    assert.match(await p2.textContent('#sxTFoot'), /Столько купить нельзя/);
+    assert.match(await p2.textContent('#sxTFoot'), allowed === max ? /2% всех акций клуба/ : /3% клуба/);
+    await p2.fill('#sxTrade [data-tin="n"]', '1');
+    assert.doesNotMatch(await p2.textContent('#sxTFoot'), /Столько купить нельзя/);
+    assert.equal(tradesDb(), t0); assert.equal(+sql('select count(*) from orders'), o0, 'nothing was sent');
     // 40 % below the reference price: outside the bot's ±30 % corridor, still accepted (no server price block)
     const far = Math.round(ref * 0.6);
     await p2.fill('#sxTrade [data-tin="n"]', '1'); await p2.fill('#sxTrade [data-tin="price"]', String(far));
@@ -274,7 +282,7 @@ async function check(name, fn) {
     if (await p2.$('#sxTrade.show [data-tclose]')) await p2.click('#sxTrade [data-tclose]');
   });
 
-  await check('the star saves the stock to the server watchlist (it feeds the bot\'s interest signal) and removes it', async () => {
+  await check('the star saves the stock to the server watchlist and removes it', async () => {
     const n = () => +sql(`select count(*) from watchlist w join accounts a on a.id = w.account_id where a.login = 'test-2' and w.instrument_id = ${inst}`);
     const was = n();
     await p2.click('#sxCard [data-watch]'); await p2.waitForTimeout(600);
