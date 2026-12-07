@@ -179,7 +179,8 @@
   function apply(snap) {
     Object.assign(CRESTS, Object.fromEntries(Object.entries(Market.CREST)));
     const list = snap.quotes.map(x => {
-      const p = x.last || x.bid || x.ask || 0;
+      // the price shown is the middle of the book (best buy and best sell); the last trade only when one side is empty
+      const p = x.bid && x.ask ? Math.round((x.bid + x.ask) / 2) : x.bid || x.ask || x.last || 0;
       return { id: x.instrument_id, n: x.name, lg: x.league, r: x.uefa_rank || 99, p, d: +x.change24_pct || 0, sp: +x.spread_pct || 0, tr: x.trades24 || 0, tc: 0,
         hi: x.high24 || p, lo: x.low24 || p, vol24: x.vol24 || 0, held: x.held || 0, warn: x.exclusion_warning, bid: x.bid, ask: x.ask };
     });
@@ -201,6 +202,7 @@
     });
     BALANCE = snap.wallet.available / 100;
     ACC = snap.account;
+    if (snap.watch) watch = new Set(snap.watch.map(id => byId[id] && byId[id].n).filter(Boolean));
   }
   let ACC = null, SOCKET = '';
   // one stock's trades and top-10 holders
@@ -683,7 +685,10 @@
       const t = e.target.closest('button'); if (!t) return;
       const d = t.dataset;
       if (d.cclose != null) return closeCard();
-      if (d.watch != null) { watch.has(S.club) ? watch.delete(S.club) : watch.add(S.club); toast(watch.has(S.club) ? 'Добавлено в избранное' : 'Убрано из избранного'); detail(); return keepScroll(render); }
+      if (d.watch != null) {
+        watch.has(S.club) ? watch.delete(S.club) : watch.add(S.club);
+        if (!DEMO && CLUB[S.club]) Market.watchSet(CLUB[S.club].id, watch.has(S.club)).catch(err => toast(`Избранное не сохранилось: ${Market.ru(err)}`));
+        toast(watch.has(S.club) ? 'Добавлено в избранное' : 'Убрано из избранного'); detail(); return keepScroll(render); }
       if (d.lb != null) return openModal();
       if (d.trade) return openTrade(d.trade);
       const body = q('#sxCardBody'), top = body.scrollTop;
