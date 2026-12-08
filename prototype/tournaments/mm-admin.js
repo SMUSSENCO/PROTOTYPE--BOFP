@@ -9,6 +9,8 @@
   const ago = t => { if (!t) return 'нет данных'; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? `${s} с назад` : s < 5400 ? `${Math.round(s / 60)} мин назад` : `${Math.round(s / 3600)} ч назад`; };
   const LG = { epl: 'АПЛ', bundesliga: 'Бундеслига', laliga: 'Ла Лига', seriea: 'Серия А', ligue1: 'Лига 1', por: 'Португалия' };
   const EC = { ucl: 'ЛЧ', uel: 'ЛЕ', uecl: 'ЛК' };
+  const STAGE = { league: 'общий этап', playoff: 'стыки плей-офф', r16: '1/8 финала', qf: '1/4 финала', sf: '1/2 финала', final: 'финал', winner: 'победитель' };
+  const STAGE_K = { league: 0, playoff: 0, r16: 0.25, qf: 0.5, sf: 0.75, final: 1, winner: 1.5 };
   const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки', uefa: 'Рейтинг UEFA' };
   let D = null, timer = null, busy = false, tab = 'clubs', touched = 0;
 
@@ -22,15 +24,15 @@
   // every club in one table; any column sorts (tap its title again to turn the order), chips filter by league and eurocup
   let ov = { k: 'ref', dir: -1, lg: 'all', ec: 'all' };
   const OVCOLS = [['name', 'Клуб'], ['lg', 'Лига'], ['uefa', 'UEFA место'], ['ku', 'кф UEFA'], ['kl', 'кф лиги'], ['pos', 'Место'], ['kp', 'кф места'],
-    ['ec', 'Еврокубок'], ['ke', 'кф еврокубков'], ['ch', 'Шанс'], ['kc', 'кф шанса'], ['season', 'Старт сезона'], ['tot', 'Общий кф'], ['ref', 'Опорная'], ['last', 'Последняя сделка'], ['dev', 'От опорной']];
+    ['ec', 'Еврокубок'], ['ke', 'кф еврокубков'], ['ch', 'Шанс'], ['kc', 'кф шанса'], ['season', 'Старт сезона'], ['tot', 'Общий кф'], ['ref', 'Опорная (формула)'], ['work', 'Рабочая опорная'], ['last', 'Последняя сделка'], ['dev', 'От рабочей']];
   function overview() {
     const base = +(D.config.base_coins || 10000);
     let rows = (D.clubs || []).map(x => {
       const last = x.last || x.p_mid, tot = (+x.k_uefa || 1) * (+x.k_league || 1) * (+x.k_pos || 1) * (+x.k_ec || 1) * (+x.k_ch || 1);
       return { x, name: x.name, lg: LG[x.league] || x.league, league: x.league, uefa: x.uefa ? x.uefa.pos : null, ku: +x.k_uefa, kl: +x.k_league,
-        pos: x.pos, kp: +x.k_pos, ecv: x.ec ? x.ec.comp : 'none', ec: x.ec ? `${EC[x.ec.comp]} ${x.ec.pos}` : '—',
+        pos: x.pos, kp: +x.k_pos, ecv: x.ec ? x.ec.comp : 'none', ec: x.ec ? `${EC[x.ec.comp]} ${x.ec.pos}${x.ec.stage && x.ec.stage !== 'league' ? ' · ' + STAGE[x.ec.stage] : ''}` : '—',
         ecs: x.ec ? { ucl: 3, uel: 2, uecl: 1 }[x.ec.comp] * 100 - x.ec.pos : 0, ke: +x.k_ec, ch: x.chance_adj == null ? null : +x.chance_adj, kc: +x.k_ch,
-        season: +x.p_season, tot, ref: +x.p_ref, last, dev: x.p_ref ? last / x.p_ref - 1 : 0 };
+        season: +x.p_season, tot, ref: +x.p_ref, work: +x.p_work || +x.p_ref, last, dev: (+x.p_work || +x.p_ref) ? last / (+x.p_work || +x.p_ref) - 1 : 0 };
     });
     if (ov.lg !== 'all') rows = rows.filter(r => r.league === ov.lg);
     if (ov.ec !== 'all') rows = rows.filter(r => r.ecv === ov.ec);
@@ -41,14 +43,14 @@
     const k3 = v => v == null || Number.isNaN(v) ? '—' : fmt(v, 3);
     const body = rows.map((r, i) => `<tr><td>${i + 1}. ${crest(r.name)}${esc(r.name)}</td><td>${r.lg}</td><td class="num">${r.uefa ?? '—'}</td><td class="num">${k3(r.ku)}</td><td class="num">${k3(r.kl)}</td>
       <td class="num">${r.pos ?? '—'}</td><td class="num">${k3(r.kp)}</td><td>${r.ec}</td><td class="num">${k3(r.ke)}</td><td class="num">${r.ch == null ? '—' : pct(r.ch, 0)}</td><td class="num">${k3(r.kc)}</td>
-      <td class="num">${fmt(r.season)}</td><td class="num"><b>×${fmt(r.tot, 3)}</b></td><td class="num"><b>${fmt(r.ref)}</b></td><td class="num">${fmt(r.last)}</td>
+      <td class="num">${fmt(r.season)}</td><td class="num"><b>×${fmt(r.tot, 3)}</b></td><td class="num"><b>${fmt(r.ref)}</b></td><td class="num">${fmt(r.work)}</td><td class="num">${fmt(r.last)}</td>
       <td class="num ${r.dev > 0.005 ? 'up' : r.dev < -0.005 ? 'dn' : ''}">${r.dev > 0 ? '+' : ''}${fmt(r.dev * 100, 1)}%</td></tr>`).join('');
     return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p>
       <div class="f">${chip('ovlg', 'all', ov.lg, 'Все лиги')}${leagues.map(l => chip('ovlg', l, ov.lg, LG[l] || l)).join('')}</div>
       <div class="f">${chip('ovec', 'all', ov.ec, 'Все')}${['ucl', 'uel', 'uecl'].map(c => chip('ovec', c, ov.ec, EC[c])).join('')}${chip('ovec', 'none', ov.ec, 'Без еврокубков')}</div>
       <div class="w"><table><thead><tr>${OVCOLS.map(([c, l]) => `<th data-ovsort="${c}" class="${ov.k === c ? 'on' : ''}">${l}${ov.k === c ? (ov.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${OVCOLS.length}">Нет клубов</td></tr>`}</tbody></table></div>
       <small>Опорная = ${fmt(base)} × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса. Старт сезона — цена до первого тура: ${fmt(base)} × UEFA × лига × участие в еврокубках.
-      Нажмите на заголовок, чтобы отсортировать; ещё раз — обратный порядок. От опорной — насколько последняя сделка выше (+) или ниже (−) опорной.</small></div>`;
+      Рабочая опорная — по ней бот держит цену; она идёт к формуле не быстрее 10% в день. Нажмите на заголовок, чтобы отсортировать; ещё раз — обратный порядок. От рабочей — насколько последняя сделка выше (+) или ниже (−) рабочей опорной.</small></div>`;
   }
   function draw() {
     const c = D.config, r = D.reaction || {}, w = D.wallet || {}, f = D.feeds || {};
@@ -60,7 +62,7 @@
         : qv < -0.05 ? `акций меньше нормы → бот ставит свои цены на ${pct(shift, 1)} выше, чтобы ему чаще продавали` : 'в норме, цены не сдвигает';
       // chance is a probability: 99.6 % is shown as «99,6 %», never as a flat 100 %
       const chP = x.chance == null ? null : x.chance >= 0.995 && x.chance < 1 ? '> 99,5%' : x.chance > 0 && x.chance < 0.005 ? '< 0,5%' : pct(x.chance, x.chance > 0.99 || x.chance < 0.01 ? 1 : 0);
-      const cor = +D.config.corridor || 0.3, ref = +x.p_ref || 0;
+      const cor = +D.config.corridor || 0.3, ref = +x.p_ref || 0, work = +x.p_work || ref;
       const row = (name, val, note) => `<div class="fx"><span>${name}</span><b class="num">${val}</b><small>${note}</small></div>`;
       return `<div class="mb-club">
         <div class="h">${crest(x.name)}<b>${esc(x.name)}</b><small>${LG[x.league] || x.league} · #${x.rank} по цене · спред ${pct(x.spread)}</small></div>
@@ -75,11 +77,12 @@
           ${row('× UEFA', `×${fmt(+x.k_uefa, 3)}`, x.uefa ? `${x.uefa.pos} место в клубном рейтинге UEFA, ${fmt(+x.uefa.points, 2)} очк.; 0,85 + 0,30 × очки / очки лидера` : 'нет в рейтинге UEFA')}
           ${row('× лига', `×${fmt(+x.k_league, 3)}`, `${LG[x.league] || x.league}: 0,70 + 0,30 × вес лиги`)}
           ${row('× место', `×${fmt(+x.k_pos, 3)}`, x.pos ? `${x.pos} место из ${x.teams}; сыграно ${x.played} из ${x.games} матчей → глубина ${fmt(+x.depth, 2)} (1-е место +30%, последнее −30%, в полную силу с середины сезона)` : 'нет таблицы лиги')}
-          ${row('× еврокубки', `×${fmt(+x.k_ec, 3)}`, x.ec ? `${EC[x.ec.comp]}, ${x.ec.pos} место (участие ${{ ucl: '+15%', uel: '+8%', uecl: '+4%' }[x.ec.comp]}, место двигает бонус до ±50%)` : 'в этом сезоне не играет в еврокубках')}
+          ${row('× еврокубки', `×${fmt(+x.k_ec, 3)}`, x.ec ? `${EC[x.ec.comp]}: ${x.ec.pos} место общего этапа, стадия — ${STAGE[x.ec.stage || 'league']} (участие ${{ ucl: '+15%', uel: '+8%', uecl: '+4%' }[x.ec.comp]}; место двигает бонус до ±50%; плей-офф: 1/8 +25%, 1/4 +50%, 1/2 +75%, финал +100%, победа +150% от бонуса участия)` : 'в этом сезоне не играет в еврокубках')}
           ${row('× шанс на еврокубки', `×${fmt(+x.k_ch, 3)}`, chP == null ? 'нет таблицы лиги' : `шанс ${pct(x.chance_adj, 0)} (сыграно ${x.played} из ${x.games}; по одной таблице было бы ${chP}): 0% → ×0,80, 50% → ×1, 100% → ×1,20`)}
-          ${row('= опорная цена', fmt(x.p_ref), `${fmt(+(D.config.base_coins || 10000))} × ${fmt(+x.k_uefa, 3)} × ${fmt(+x.k_league, 3)} × ${fmt(+x.k_pos, 3)} × ${fmt(+x.k_ec, 3)} × ${fmt(+x.k_ch, 3)}; старт сезона ${fmt(x.p_season)}`)}
+          ${row('= опорная по формуле', fmt(x.p_ref), `${fmt(+(D.config.base_coins || 10000))} × ${fmt(+x.k_uefa, 3)} × ${fmt(+x.k_league, 3)} × ${fmt(+x.k_pos, 3)} × ${fmt(+x.k_ec, 3)} × ${fmt(+x.k_ch, 3)}; старт сезона ${fmt(x.p_season)}`)}
+          ${row('Рабочая опорная (по ней работает бот)', fmt(x.p_work), Math.abs((+x.p_work || 0) - (+x.p_ref || 0)) < 1 ? 'совпадает с формулой' : `идёт к формуле ${fmt(x.p_ref)} не быстрее 10% в день: сейчас ${fmt(x.p_work)} (${fmt((x.p_work / x.p_ref - 1) * 100, 1)}% от формулы)`)}
         </div>
-        <p class="ch">Коридор ±${fmt(cor * 100)}% от опорной: ${fmt(ref * (1 - cor))} – ${fmt(ref * (1 + cor))}. Внутри игроки торгуют свободно.</p>
+        <p class="ch">Коридор ±${fmt(cor * 100)}% от рабочей опорной: ${fmt(work * (1 - cor))} – ${fmt(work * (1 + cor))}. Внутри игроки торгуют свободно.</p>
         <div class="inv"><span>Запас бота: <b class="num">${fmt(x.q_now)}</b> акц., норма ${fmt(x.q_target)} (2%), максимум ${fmt(Math.floor(x.s_total * 0.03))} (3%)</span>
           <i class="qbar"><i class="${qv < 0 ? 'neg' : 'pos'}" style="width:${qw}%;${qv < 0 ? 'right:50%' : 'left:50%'}"></i></i><small>${inv}</small></div></div>`;
     }).join('');
@@ -124,7 +127,7 @@
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
         <div><small>Рейтинг UEFA</small><b>${ago(f.uefa)}</b><small>каждую пятницу в 10:07</small></div>
       </div>
-      <p class="mb-note"><b>Опорная цена</b> = ${fmt(+(c.base_coins || 10000))} коинов × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса; пересчитывается после каждого обновления таблиц. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
+      <p class="mb-note"><b>Опорная цена</b> = ${fmt(+(c.base_coins || 10000))} коинов × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса; пересчитывается после каждого обновления таблиц. Бот держит цену вокруг <b>рабочей опорной</b>: она идёт к формуле не быстрее 10% в день, поэтому рынок не выбрасывает за коридор. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       ${tab === 'clubs' ? `${overview()}<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}

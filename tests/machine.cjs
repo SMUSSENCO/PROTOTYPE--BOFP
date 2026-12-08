@@ -70,18 +70,25 @@ function newTrades(fromId) {
 }
 
 // ---------- the market maker's answer to a player's trade ----------
+let logSeen = 0;
+function mmErrors() {
+  const errs = rows(`select id, coalesce(club_id::text, ''), detail->>'error' from mm.log where action = 'error' and id > ${logSeen} order by id`);
+  if (errs.length) logSeen = +errs[errs.length - 1][0];
+  errs.forEach(([, club, e]) => check('the bot works without errors', false, `club ${club}: ${e}`));
+}
 function mmTick() {
   // the 0.5 s pause and the 1…30 s staging are played here by moving the clock of the queue back
   sql(`update mm.queue set queued_at = queued_at - interval '1 second'`);
   sql(`select mm.process('machine')`);
   sql(`update mm.pending set due_at = now() - interval '1 second'`);
   sql(`select mm.process('machine')`);
+  mmErrors();
 }
 function mmAnswer(club, lastTradeId) {
   const queued = sql(`select count(*) from mm.queue where club_id = ${club}`);
   check('a player\'s trade queues the stock for the bot', queued === '1');
   mmTick();
-  const [center, pref, l1a, l1b, spread] = rows(`select center, p_ref, l1_ask, l1_bid, spread from mm.state where club_id = ${club}`)[0].map(Number);
+  const [center, pref, l1a, l1b, spread] = rows(`select center, coalesce(p_work, p_ref), l1_ask, l1_bid, spread from mm.state where club_id = ${club}`)[0].map(Number);
   const [lastPx] = rows(`select price from trades where id = ${lastTradeId}`)[0].map(Number);
   const want = Math.max(pref * 0.7, Math.min(pref * 1.3, lastPx));
   check('the bot re-centres on the player\'s trade (inside its ±30 % corridor)', Math.abs(center - want) <= 1, `centre ${center}, trade ${lastPx}, ref ${pref}`);
@@ -94,8 +101,10 @@ function mmAnswer(club, lastTradeId) {
 // ---------- the reference prices follow the formula ----------
 function formula() {
   const bad = sql(`select count(*) from mm.state s, mm.config c where abs(s.p_ref - c.base_coins * s.k_uefa * s.k_league * s.k_pos * s.k_ec * s.k_ch) > 0.01
-    or s.k_uefa not between 0.85 and 1.15 or s.k_pos not between 0.70 and 1.30 or s.k_ch not between 0.80 and 1.20 or s.k_ec not between 1 and 1.23`);
+    or s.k_uefa not between 0.85 and 1.15 or s.k_pos not between 0.70 and 1.30 or s.k_ch not between 0.80 and 1.20 or s.k_ec not between 1 and 1.451`);
   check('reference price = 10 000 × UEFA × league × place × eurocups × chance, coefficients in range', bad === '0', `${bad} clubs off`);
+  const badWork = sql(`select count(*) from mm.state where p_ref is not null and (p_work is null or p_work <= 0)`);
+  check('every club has a working reference price', badWork === '0');
 }
 
 // ---------- the game ----------
@@ -175,11 +184,24 @@ function main() {
       newTrades(t0);
       invariants(total);
       // the bot answers every trade a player started
-      const last = sql(`select max(id) from trades where id > ${t0} and (case when taker_side = 'buy' then buyer_id else seller_id end) = '${p.id}'`);
+      // a trade with one's own resting order (self-trade) is not a market signal: the bot ignores it
+      const self = sql(`select count(*) from trades where id > ${t0} and buyer_id = seller_id`);
+      if (+self) count('self-trade (ignored by the bot)');
+      const last = sql(`select max(id) from trades where id > ${t0} and buyer_id <> seller_id and (case when taker_side = 'buy' then buyer_id else seller_id end) = '${p.id}'`);
       if (last) { mmAnswer(club, +last); newTrades(t0); invariants(total); }
       else if (step % 25 === 0) { mmTick(); invariants(total); }
     }
     formula();
+    // the working reference price: half a day later it has moved towards the formula, by no more than 5 %, never past it
+    const w0 = Object.fromEntries(rows('select club_id, p_work, p_ref from mm.state where p_ref is not null').map(([c, w, r]) => [c, [+w, +r]]));
+    sql(`update mm.state set work_at = now() - interval '12 hours'`); sql('select mm.recompute()');
+    rows('select club_id, p_work from mm.state where p_ref is not null').forEach(([c, w]) => {
+      const [was, ref] = w0[c], now = +w;
+      check('working price moves ≤ 10 % a day towards the formula', Math.abs(now - was) <= was * 0.05 + 0.01 && Math.abs(ref - now) <= Math.abs(ref - was) + 0.01, `club ${c}: ${was} → ${now}, formula ${ref}`);
+    });
+    // eurocup play-off: each stage adds a bigger share of the cup bonus (Champions League 15 %)
+    const ks = ['league', 'r16', 'qf', 'sf', 'final', 'winner'].map(st => { sql(`update mm.eurocups set comp = 'ucl', stage = '${st}', pos = 1, played = 8 where club_id = 1`); sql('select mm.recompute()'); return +sql('select k_ec from mm.state where club_id = 1'); });
+    check('play-off stages: 1.225 → 1.2625 → 1.30 → 1.3375 → 1.375 → 1.45', ks.map(k => k.toFixed(4)).join(',') === '1.2250,1.2625,1.3000,1.3375,1.3750,1.4500', ks.join(','));
     // switched off: the bot leaves the book and nothing waits
     sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
     check('switched off: no bot orders left', sql(`select count(*) from orders where account_id = mm.account() and status in ('open','partial')`) === '0');
