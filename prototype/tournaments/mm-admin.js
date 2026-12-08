@@ -21,15 +21,19 @@
 
   // every club in one table: what the reference price is made of and where the bot's price is now
   function overview() {
+    const k = (v, v0) => v == null || !v0 ? 1 : v / v0;
     const rows = (D.clubs || []).map(x => {
-      const lg = x.strength == null ? null : x.strength - (+x.ec_bonus || 0), dev = x.p_ref ? x.p_mid / x.p_ref - 1 : 0;
+      const lg = x.strength == null ? null : x.strength - (+x.ec_bonus || 0), kS = k(x.strength, x.strength0), kE = k(x.e, x.e0), tot = kS * kE;
+      const last = x.last || x.p_mid, dev = x.p_ref ? last / x.p_ref - 1 : 0;
       return `<tr><td>${crest(x.name)}${esc(x.name)}</td><td class="num">${lg == null ? '—' : fmt(lg, 2)}</td><td class="num">${x.ec_bonus ? fmt(+x.ec_bonus, 2) : '—'}</td>
-        <td class="num">${x.chance == null ? '—' : x.chance >= 0.995 ? '>99%' : pct(x.chance, 0)}</td><td class="num">${fmt(x.base)}</td><td class="num"><b>${fmt(x.p_ref)}</b></td>
-        <td class="num">${fmt(x.p_mid)}</td><td class="num ${dev > 0.005 ? 'up' : dev < -0.005 ? 'dn' : ''}">${dev > 0 ? '+' : ''}${fmt(dev * 100, 1)}%</td></tr>`;
+        <td class="num">${x.chance == null ? '—' : pct(x.chance, 1)}</td><td class="num">${x.played != null ? `${x.played}/${x.games}` : '—'}</td><td class="num">${x.chance_adj == null ? '—' : pct(x.chance_adj, 1)}</td>
+        <td class="num">${x.e == null ? '—' : fmt(+x.e, 3)}</td><td class="num">${fmt(x.base)}</td><td class="num">×${fmt(kS, 3)}</td><td class="num">×${fmt(kE, 3)}</td>
+        <td class="num"><b>×${fmt(tot, 3)}</b></td><td class="num"><b>${fmt(x.p_ref)}</b></td><td class="num ${dev > 0.005 ? 'up' : dev < -0.005 ? 'dn' : ''}">${fmt(last)} (${dev > 0 ? '+' : ''}${fmt(dev * 100, 1)}%)</td></tr>`;
     }).join('');
     return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p><div class="w"><table>
-      <thead><tr><th>Клуб</th><th>Лига</th><th>Еврокубки</th><th>Шанс</th><th>Старт</th><th>Опорная</th><th>Бот</th><th>От опорной</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <small>Лига и еврокубки — сила клуба (место в лиге × вес лиги + очки за место в еврокубке). Шанс — вероятность попасть в еврокубки по таблице.</small></div>`;
+      <thead><tr><th>Клуб</th><th>Лига</th><th>Еврокубки</th><th>Шанс по таблице</th><th>Сыграно</th><th>Шанс с учётом сезона</th><th>Множ. шанса</th><th>Старт</th><th>× сила</th><th>× шанс</th><th>Общий кф</th><th>Опорная</th><th>Последняя сделка</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <small>Опорная = Старт × общий кф; общий кф = (сила сейчас / сила на старте) × (множитель шанса сейчас / на старте). Сила = место в лиге × вес лиги + очки за место в еврокубке.
+      Шанс с учётом сезона = 50% + (шанс по таблице − 50%) × доля сыгранных матчей. Множитель шанса: ниже 50% — от 0,30 до 1; выше 50% — от 1 до 1,20 (+20% за верное место в еврокубках).</small></div>`;
   }
   function draw() {
     const c = D.config, r = D.reaction || {}, w = D.wallet || {}, f = D.feeds || {};
@@ -57,7 +61,7 @@
           <p class="t">Как получилась опорная цена</p>
           ${row('Цена на старте', fmt(x.base), 'середина стакана в момент запуска бота')}
           ${row('× сила клуба', `×${fmt(kS, 3)}`, x.strength == null ? 'нет таблицы лиги' : `сила сейчас ${fmt(x.strength, 3)}${sLeague != null ? ` = место в лиге ${fmt(sLeague, 3)}${x.ec_bonus ? ` + еврокубки ${fmt(x.ec_bonus, 3)}` : ''}` : ''}; на старте была ${fmt(x.strength0, 3)}${kS === 1 ? ' → не изменилась' : ''}`)}
-          ${row('× шанс на еврокубки', `×${fmt(kE, 3)}`, chP == null ? 'нет таблицы лиги' : `вероятность попасть в еврокубки ${chP} → множитель ${fmt(x.e, 2)} (не ниже 0,30); на старте был ${fmt(x.e0, 2)}${kE === 1 ? ' → не изменился' : ''}`)}
+          ${row('× шанс на еврокубки', `×${fmt(kE, 3)}`, chP == null ? 'нет таблицы лиги' : `по таблице ${chP}; сыграно ${x.played} из ${x.games} матчей → с учётом сезона ${pct(x.chance_adj, 1)} → множитель ${fmt(x.e, 3)} (от 0,30 до 1,20); на старте был ${fmt(x.e0, 3)}${Math.abs(kE - 1) < 0.0005 ? ' → не изменился' : ''}`)}
           ${row('= опорная цена', fmt(x.p_ref), `${fmt(x.base)} × ${fmt(kS, 3)} × ${fmt(kE, 3)}`)}
         </div>
         <p class="ch">Коридор ±${fmt(cor * 100)}% от опорной: ${fmt(ref * (1 - cor))} – ${fmt(ref * (1 + cor))}. Внутри игроки торгуют свободно.</p>
@@ -103,7 +107,7 @@
         <div><small>Коины бота</small><b class="num">${fmt((w.available || 0) / 100)}</b><small>в заявках ${fmt((w.locked || 0) / 100)}</small></div>
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
       </div>
-      <p class="mb-note"><b>Опорная цена</b> = цена рынка на старте × во сколько раз изменилась сила клуба × во сколько раз изменился множитель шанса на еврокубки. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
+      <p class="mb-note"><b>Опорная цена</b> = цена рынка на старте × во сколько раз изменилась сила клуба × во сколько раз изменился множитель шанса на еврокубки (от 0,30 до 1,20; чем больше сыграно матчей, тем сильнее он действует). <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       ${tab === 'clubs' ? `${overview()}<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}

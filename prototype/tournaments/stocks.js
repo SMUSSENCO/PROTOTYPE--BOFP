@@ -7,6 +7,8 @@
   const pct = (v, d = 1) => `${v > 0 ? '+' : ''}${fmt(v, d)}%`;
   const tone = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
   const FEE = 0.005;
+  // the server's fee: 0.5 % of price × qty of every fill, rounded up to 0.01 coin
+  const feeOf = (p, n) => Math.ceil(p * n / 2) / 100;
 
   /* ---------- icons ---------- */
   const ICO = {
@@ -163,8 +165,8 @@
   // your side of one fill: shares and coins, fee 0.5%
   const settle = (c, side, n, p) => {
     const h = MINE[c.n] || (MINE[c.n] = { q: 0, ch: 0 }), sum = n * p;
-    if (side === 'buy') { h.q += n; BALANCE -= Math.round(sum * (1 + FEE)); }
-    else { h.q -= n; BALANCE += Math.round(sum * (1 - FEE)); if (!h.q) delete MINE[c.n]; }
+    if (side === 'buy') { h.q += n; BALANCE -= sum + feeOf(sum, 1); }
+    else { h.q -= n; BALANCE += sum - feeOf(sum, 1); if (!h.q) delete MINE[c.n]; }
   };
 
   /* ---------- server mode: everything below comes from the market server (market-api.js) ----------
@@ -179,8 +181,8 @@
   function apply(snap) {
     Object.assign(CRESTS, Object.fromEntries(Object.entries(Market.CREST)));
     const list = snap.quotes.map(x => {
-      // the price shown is the middle of the book (best buy and best sell); the last trade only when one side is empty
-      const p = x.bid && x.ask ? Math.round((x.bid + x.ask) / 2) : x.bid || x.ask || x.last || 0;
+      // the stock's price is the price of its last trade (the middle of the book only before the first trade)
+      const p = x.last || (x.bid && x.ask ? Math.round((x.bid + x.ask) / 2) : x.bid || x.ask || 0);
       return { id: x.instrument_id, n: x.name, lg: x.league, r: x.uefa_rank || 99, p, d: +x.change24_pct || 0, sp: +x.spread_pct || 0, tr: x.trades24 || 0, tc: 0,
         hi: x.high24 || p, lo: x.low24 || p, vol24: x.vol24 || 0, held: x.held || 0, warn: x.exclusion_warning, bid: x.bid, ask: x.ask };
     });
@@ -191,7 +193,7 @@
     snap.fills.forEach(f => (fl[f.order_id] ||= []).push({ t: Date.parse(f.created_at), n: f.qty, p: f.price }));
     ORDERS.splice(0, ORDERS.length, ...snap.orders.filter(o => byId[o.instrument_id]).map(o => {
       const f = fl[o.id] || [], avg = f.length ? Math.round(f.reduce((a, x) => a + x.n * x.p, 0) / f.reduce((a, x) => a + x.n, 0)) : 0;
-      return { id: o.id, side: o.side, type: o.type, club: byId[o.instrument_id].n, price: o.price || avg, done: o.filled, qty: o.qty, st: ST[o.status], date: mskDate(o.created_at), fills: f };
+      return { id: o.id, side: o.side, type: o.type, club: byId[o.instrument_id].n, price: o.price || avg, done: o.filled, qty: o.qty, locked: o.locked != null ? o.locked / 100 : null, st: ST[o.status], date: mskDate(o.created_at), fills: f };
     }));
     // order books are read per stock when its card is open (loadClub); the lists use the server's best prices
     Object.keys(BOOK).forEach(k => { if (k !== S.club) delete BOOK[k]; });
@@ -559,7 +561,8 @@
     const t = S.trade, c = CLUB[S.club], owned = MINE[c.n] ? MINE[c.n].q - reserved(c.n) : 0;
     const sw = sweep(c, t.side, t.n, t.type === 'limit' ? t.price : null);
     const gross = t.type === 'limit' ? sw.sum + sw.left * t.price : sw.sum;
-    const sum = gross * (t.side === 'buy' ? 1 + FEE : 1 - FEE);
+    const fee = sw.fills.reduce((a, x) => a + feeOf(x.p, x.n), 0) + (t.type === 'limit' && sw.left ? feeOf(t.price, sw.left) : 0);
+    const sum = t.side === 'buy' ? gross + fee : gross - fee;
     const short = t.type === 'market' && sw.left > 0;
     const cant = !t.n || (t.type === 'limit' && !t.price) || (t.side === 'sell' ? t.n > owned : sum > BALANCE) || short;
     const why = !t.n && t.lim && t.lim.max === 0 ? limitText(t.lim, t.side) : !t.n ? 'Укажите количество' : t.type === 'limit' && !t.price ? 'Укажите цену' : short ? `В стакане только ${fmt(t.n - sw.left)} акц.` : t.side === 'sell' && t.n > owned ? 'Недостаточно свободных акций' : sum > BALANCE ? 'Недостаточно коинов' : '';
@@ -569,12 +572,13 @@
     const impact = t.type === 'market' && got && Math.abs(move) >= 0.02
       ? `Внимание: цена сдвинется на ${move > 0 ? '+' : ''}${(move * 100).toFixed(1).replace('.', ',')}% — с ${fmt(best)} до ${fmt(last)}, средняя ${fmt(Math.round(sw.sum / got))}.` : '';
     const now = t.type === 'limit' && sw.fills.length ? ` Сразу исполнится ${fmt(t.n - sw.left)} акц., остальное встанет в стакан.` : '';
-    return { sum, cant, why, now, impact };
+    return { sum, gross, fee, cant, why, now, impact };
   }
   function tradeFoot() {
     const t = S.trade, p = preview();
     const lim = t.lim && t.lim.max !== Infinity && t.lim.max > 0 && (t.cut || t.lim.why !== 'depth') ? `<br><span class="${t.cut ? 'dn' : ''}" data-tlim>${t.cut ? `Столько ${t.side === 'buy' ? 'купить' : 'продать'} нельзя. ` : ''}${limitText(t.lim, t.side)}${t.cut ? ` — поставили ${fmt(t.n)}.` : ''}</span>` : '';
-    q('#sxTFoot').innerHTML = `<p class="sx-note">Комиссия 0,5% от суммы исполненной заявки.${p.now}${lim}${p.impact ? `<br><b class="dn" data-timpact>${p.impact}</b>` : ''}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
+    const feeLine = p.gross ? `Сумма ${fmt(p.gross, 2)} ${t.side === 'buy' ? '+' : '−'} комиссия 0,5% ${fmt(p.fee, 2)} = <b data-tsum>${fmt(p.sum, 2)}</b> ${t.side === 'buy' ? 'к оплате' : 'Вы получите'}.` : 'Комиссия 0,5% от суммы сделки.';
+    q('#sxTFoot').innerHTML = `<p class="sx-note">${feeLine}${p.now}${lim}${p.impact ? `<br><b class="dn" data-timpact>${p.impact}</b>` : ''}${p.why ? `<br><b class="dn">${p.why}</b>` : ''}</p>
       <button class="sx-go ${t.side}" data-tgo ${p.cant ? 'disabled' : ''}><span>${fmt(t.n)} акц.</span><b>${t.side === 'buy' ? 'Купить' : 'Продать'}</b><span class="num">${fmt(p.sum, 2)}${COIN()}</span></button>`;
   }
   function tradeSheet() {
@@ -606,7 +610,7 @@
       const id = Math.max(...ORDERS.map(o => o.id)) + 1;
       ORDERS.unshift({ id, side: t.side, club: c.n, price: t.price, done: got, qty: t.n, st: 'active', date: TODAY, fills: sw.fills.map(x => ({ t: Date.now(), n: x.n, p: x.p })) });
       toast(`Заявка #${id}: ${t.side === 'buy' ? 'покупка' : 'продажа'} ${t.n} акц. по ${fmt(t.price)}${got ? `, сразу исполнено ${got}` : ''}. Она в стакане`);
-    } else toast(`${t.side === 'buy' ? 'Куплено' : 'Продано'} ${got} акц. ${c.n} на ${fmt(sw.sum)} коинов`);
+    } else toast(`${t.side === 'buy' ? 'Куплено' : 'Продано'} ${got} акц. ${c.n} на ${fmt(sw.sum)} коинов + комиссия ${fmt(sw.fills.reduce((a, x) => a + feeOf(x.p, x.n), 0), 2)}`);
     closeTrade(); detail(); keepScroll(render);
   }
 
@@ -618,7 +622,7 @@
     const tq = fl.reduce((a, x) => a + x.n, 0), tv = fl.reduce((a, x) => a + x.n * x.p, 0), left = o.qty - o.done;
     const st = { active: 'Активна', done: 'Исполнена', cancelled: 'Отменена' }[o.st];
     const lock = o.st !== 'active' ? (o.st === 'cancelled' ? `Заявка отменена. ${o.side === 'buy' ? 'Заблокированные коины возвращены на баланс' : 'Зарезервированные акции возвращены в портфель'}.` : 'Заявка исполнена полностью.')
-      : o.side === 'buy' ? `<b>${fmt(left * o.price)}</b>${COIN()} заблокировано на Вашем балансе для этой заявки. При отмене они вернутся на баланс.`
+      : o.side === 'buy' ? `<b>${fmt(o.locked != null ? o.locked : left * o.price + feeOf(o.price, left), 2)}</b>${COIN()} заблокировано на Вашем балансе для этой заявки (цена × количество + комиссия 0,5%). При отмене они вернутся на баланс.`
       : `<b>${fmt(left)}</b> ${plural(left, 'акция зарезервирована', 'акции зарезервированы', 'акций зарезервировано')} для этой заявки. При отмене они вернутся в портфель.`;
     q('#sxOrder').innerHTML = `<div class="sx-mh"><span class="ttl num">#${o.id}<small style="margin-left:auto;font-size:13px;font-weight:600;color:var(--text-3)">${longDate(o.date)}</small></span><button class="ib" data-oclose aria-label="Закрыть">${ICO.close}</button></div>
       <div class="sx-osb"><div class="sx-os ${o.st}">
@@ -628,7 +632,7 @@
         <div class="ft"><div class="fr fh"><span>Дата</span><span>Объём</span><span>Цена за акцию</span></div>
           ${fl.length ? fl.map(x => `<div class="fr num"><span>${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span>${x.n}</span><span>${fmt(x.p)}</span></div>`).join('') : '<p class="fe">Сделок пока нет</p>'}
           <div class="fr tot num"><span>Итого</span><span>${tq}</span><span>${tq ? `${fmt(tv)}` : '—'}</span></div></div>
-        <div class="sx-info"><p>Со всех сделок по заявке взимается комиссия 0,5%${tq ? `: <b>${fmt(tv * FEE, 2)}</b>${COIN()}` : ''}.</p><p>${lock}</p></div>
+        <div class="sx-info"><p>Со всех сделок по заявке взимается комиссия 0,5%${tq ? `: <b>${fmt(fl.reduce((a, x) => a + feeOf(x.p, x.n), 0), 2)}</b>${COIN()}` : ''}.</p><p>${lock}</p></div>
       </div></div>
       ${o.st === 'active' ? '<button class="sx-ocancel" data-ocancel>Отменить заявку</button>' : ''}`;
   }

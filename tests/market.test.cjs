@@ -164,6 +164,21 @@ async function check(name, fn) {
     assert.deepEqual(wallet('test-2'), [a0, l0]);
   });
 
+  await check('fee: the amount the sheet says you pay is exactly what the server takes (price × qty + 0.5 % of every fill); the price shown is the last trade', async () => {
+    await card(p1);
+    const [a0] = wallet('test-1');
+    await p1.click('#sxCard [data-trade="buy"]'); await p1.click('#sxTrade [data-ttype="market"]');
+    await p1.fill('#sxTrade [data-tin="n"]', '3');
+    const shown = Math.round(parseFloat((await p1.textContent('#sxTFoot [data-tsum]')).replace(/\s/g, '').replace(',', '.')) * 100);
+    assert.match(await p1.textContent('#sxTFoot'), /Сумма [\d\s]+,\d\d \+ комиссия 0,5% [\d\s]+,\d\d =/);
+    await p1.click('#sxTrade [data-tgo]'); await p1.waitForTimeout(1200);
+    const [a1] = wallet('test-1');
+    assert.equal(a0 - a1, shown, `sheet ${shown} vs server ${a0 - a1} (hundredths)`);
+    const last = +sql(`select last from quotes where instrument_id = ${inst}`);
+    const big = +(await p1.textContent('#sxCard .big')).replace(/[^\d]/g, '').slice(0, String(last).length);
+    assert.equal(big, last, 'the big price is the last trade');
+  });
+
   await check('pull to refresh reads new orders from the server', async () => {
     sql(`select place_order(${inst}, 'buy', 'limit', 7, ${bookDb('buy')[0][0]}, '${acc('test-5')}')`); // another account, straight on the server
     await p1.evaluate(() => {
