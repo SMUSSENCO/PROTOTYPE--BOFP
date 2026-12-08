@@ -9,7 +9,7 @@
   const ago = t => { if (!t) return 'нет данных'; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? `${s} с назад` : s < 5400 ? `${Math.round(s / 60)} мин назад` : `${Math.round(s / 3600)} ч назад`; };
   const LG = { epl: 'АПЛ', bundesliga: 'Бундеслига', laliga: 'Ла Лига', seriea: 'Серия А', ligue1: 'Лига 1', por: 'Португалия' };
   const EC = { ucl: 'ЛЧ', uel: 'ЛЕ', uecl: 'ЛК' };
-  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки' };
+  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки', uefa: 'Рейтинг UEFA' };
   let D = null, timer = null, busy = false, tab = 'clubs', touched = 0;
 
   async function load() {
@@ -22,14 +22,14 @@
   // every club in one table: what the reference price is made of and where the bot's price is now
   // every club in one table; any column sorts (tap its title again to turn the order), chips filter by league and eurocup
   let ov = { k: 'ref', dir: -1, lg: 'all', ec: 'all' };
-  const OVCOLS = [['name', 'Клуб'], ['lg', 'Лига'], ['str', 'Сила'], ['ec', 'Еврокубок'], ['ch', 'Шанс'], ['em', 'Множ. шанса'], ['base', 'Старт'], ['tot', 'Общий кф'], ['ref', 'Опорная'], ['last', 'Последняя сделка'], ['dev', 'От опорной']];
+  const OVCOLS = [['name', 'Клуб'], ['lg', 'Лига'], ['str', 'Сила'], ['ec', 'Еврокубок'], ['uefa', 'UEFA'], ['ch', 'Шанс'], ['em', 'Множ. шанса'], ['base', 'Старт'], ['tot', 'Общий кф'], ['ref', 'Опорная'], ['last', 'Последняя сделка'], ['dev', 'От опорной']];
   function overview() {
     const k = (v, v0) => v == null || !v0 ? 1 : v / v0;
     let rows = (D.clubs || []).map(x => {
       const last = x.last || x.p_mid;
       return { x, name: x.name, lg: LG[x.league] || x.league, league: x.league, str: x.strength == null ? null : +x.strength, ecv: x.ec ? x.ec.comp : 'none',
         ec: x.ec ? `${EC[x.ec.comp]} ${x.ec.pos}` : '—', ecs: x.ec ? { ucl: 3, uel: 2, uecl: 1 }[x.ec.comp] * 100 - x.ec.pos : 0,
-        ch: x.chance_adj == null ? null : +x.chance_adj, em: x.e == null ? null : +x.e, base: +x.base, tot: k(x.strength, x.strength0) * k(x.e, x.e0),
+        uefa: x.uefa ? x.uefa.pos : null, ch: x.chance_adj == null ? null : +x.chance_adj, em: x.e == null ? null : +x.e, base: +x.base, tot: k(x.strength, x.strength0) * k(x.e, x.e0),
         ref: +x.p_ref, last, dev: x.p_ref ? last / x.p_ref - 1 : 0 };
     });
     if (ov.lg !== 'all') rows = rows.filter(r => r.league === ov.lg);
@@ -38,14 +38,14 @@
     rows.sort((a, b) => { const va = a[key], vb = b[key]; if (va == null) return 1; if (vb == null) return -1; return (typeof va === 'string' ? va.localeCompare(vb, 'ru') : va - vb) * ov.dir; });
     const chip = (attr, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-${attr}="${val}">${label}</button>`;
     const leagues = [...new Set((D.clubs || []).map(x => x.league))];
-    const body = rows.map((r, i) => `<tr><td>${i + 1}. ${crest(r.name)}${esc(r.name)}</td><td>${r.lg}</td><td class="num">${r.str == null ? '—' : fmt(r.str, 2)}</td><td>${r.ec}</td>
+    const body = rows.map((r, i) => `<tr><td>${i + 1}. ${crest(r.name)}${esc(r.name)}</td><td>${r.lg}</td><td class="num">${r.str == null ? '—' : fmt(r.str, 2)}</td><td>${r.ec}</td><td class="num">${r.uefa ?? '—'}</td>
       <td class="num">${r.ch == null ? '—' : pct(r.ch, 0)}</td><td class="num">${r.em == null ? '—' : fmt(r.em, 3)}</td><td class="num">${fmt(r.base)}</td>
       <td class="num"><b>×${fmt(r.tot, 3)}</b></td><td class="num"><b>${fmt(r.ref)}</b></td><td class="num">${fmt(r.last)}</td>
       <td class="num ${r.dev > 0.005 ? 'up' : r.dev < -0.005 ? 'dn' : ''}">${r.dev > 0 ? '+' : ''}${fmt(r.dev * 100, 1)}%</td></tr>`).join('');
     return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p>
       <div class="f">${chip('ovlg', 'all', ov.lg, 'Все лиги')}${leagues.map(l => chip('ovlg', l, ov.lg, LG[l] || l)).join('')}</div>
       <div class="f">${chip('ovec', 'all', ov.ec, 'Все')}${['ucl', 'uel', 'uecl'].map(c => chip('ovec', c, ov.ec, EC[c])).join('')}${chip('ovec', 'none', ov.ec, 'Без еврокубков')}</div>
-      <div class="w"><table><thead><tr>${OVCOLS.map(([c, l]) => `<th data-ovsort="${c}" class="${ov.k === c ? 'on' : ''}">${l}${ov.k === c ? (ov.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${body || '<tr><td colspan="11">Нет клубов</td></tr>'}</tbody></table></div>
+      <div class="w"><table><thead><tr>${OVCOLS.map(([c, l]) => `<th data-ovsort="${c}" class="${ov.k === c ? 'on' : ''}">${l}${ov.k === c ? (ov.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${body || '<tr><td colspan="12">Нет клубов</td></tr>'}</tbody></table></div>
       <small>Нажмите на заголовок, чтобы отсортировать; ещё раз — обратный порядок. Шанс — вероятность попасть в еврокубки с учётом того, сколько сезона сыграно.
       Опорная = Старт × общий кф. От опорной — насколько последняя сделка выше (+) или ниже (−) опорной цены.</small></div>`;
   }
@@ -107,6 +107,7 @@
           + (same ? `<span class="ord"><b>Без изменений:</b> ${same} заявок</span>` : '');
       const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · центр ${fmt(d.center ?? d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} ${orders}`
         : l.action === 'later' ? `<span class="ord"><b>Выставлено по таймеру:</b>${(d.placed || []).map(([side, p, n, k]) => chip([side, p, n]).replace('</i>', k === 'wall' ? ' · страховка</i>' : '</i>')).join('')}</span>`
+        : l.action === 'uefa' ? `обновлено мест: ${fmt(d.clubs)} (данные UEFA от ${esc(String(d.updated || '').slice(0, 10))})`
         : l.action === 'buyout' ? `${fmt(d.shares)} акц. за ${fmt(d.coins)} коинов, начислено ${fmt(d.credited)}`
         : l.action === 'ingest' ? `строк таблиц ${d.table_rows}, еврокубки ${d.eurocups}, лайв ${d.live}`
         : l.action === 'interest' ? 'обновлён множитель интереса (раз в сутки)' : l.action === 'error' ? esc(d.error || '') : l.action === 'stopped' ? `снято ${d.cancelled}` : esc(d.by || '');
@@ -120,6 +121,7 @@
         <div><small>Реакция за час</small><b class="num">${r.n ? `${fmt(r.avg_ms, 0)} мс` : '—'}</b><small>макс. ${r.n ? `${fmt(r.max_ms, 0)} мс` : '—'} · ${fmt(r.n)} раз</small></div>
         <div><small>Коины бота</small><b class="num">${fmt((w.available || 0) / 100)}</b><small>в заявках ${fmt((w.locked || 0) / 100)}</small></div>
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
+        <div><small>Рейтинг UEFA</small><b>${ago(f.uefa)}</b><small>каждую пятницу в 10:07</small></div>
       </div>
       <p class="mb-note"><b>Опорная цена</b> = цена рынка на старте × во сколько раз изменилась сила клуба × во сколько раз изменился множитель шанса на еврокубки (от 0,30 до 1,20; чем больше сыграно матчей, тем сильнее он действует). <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
@@ -149,7 +151,7 @@
         busy = false; setTimeout(load, 1500);
       }
     });
-    ['scroll', 'touchmove', 'wheel'].forEach(ev => q('#sxBot').addEventListener(ev, () => { touched = Date.now(); }, { passive: true, capture: true }));
+    ['touchstart', 'touchmove', 'wheel'].forEach(ev => q('#sxBot').addEventListener(ev, () => { touched = Date.now(); }, { passive: true, capture: true }));
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && q('#sxBot').classList.contains('show')) close(); });
     window.MMAdmin = { open, close };
   }, 50);

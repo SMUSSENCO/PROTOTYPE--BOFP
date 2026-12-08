@@ -272,9 +272,9 @@ async function check(name, fn) {
     const col = async i => po.$$eval('#sxBot .mb-ov tbody tr', (rs, i) => rs.filter(r => r.children.length > 1).map(r => r.children[i].textContent.trim()), i);
     const num = v => +v.replace(/[^\d,−-]/g, '').replace(',', '.').replace('−', '-');
     await po.click('#sxBot .mb-ov [data-ovsort="ref"]');                 // the table starts by «Опорная» ↓, so this turns it ↑
-    let v = (await col(8)).map(num); assert.deepEqual(v, [...v].sort((a, b) => a - b), 'ascending');
+    let v = (await col(9)).map(num); assert.deepEqual(v, [...v].sort((a, b) => a - b), 'ascending');
     await po.click('#sxBot .mb-ov [data-ovsort="ref"]');
-    v = (await col(8)).map(num); assert.deepEqual(v, [...v].sort((a, b) => b - a), 'descending');
+    v = (await col(9)).map(num); assert.deepEqual(v, [...v].sort((a, b) => b - a), 'descending');
     await po.click('#sxBot .mb-ov [data-ovlg="epl"]');
     assert.ok((await col(1)).every(x => x === 'АПЛ'), 'only Premier League');
     await po.click('#sxBot .mb-ov [data-ovec="ucl"]');
