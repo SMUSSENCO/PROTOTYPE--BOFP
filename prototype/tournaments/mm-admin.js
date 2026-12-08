@@ -5,13 +5,13 @@
   const q = s => document.querySelector(s);
   const fmt = (n, d = 0) => n == null ? '—' : Number(n).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
   const pct = (v, d = 2) => v == null ? '—' : `${fmt(v * 100, d)}%`;
-  const time = t => t ? new Date(t).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' }) : '—';
+  const time = t => t ? new Date(t).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Nicosia' }) : '—';
   const ago = t => { if (!t) return 'нет данных'; const s = Math.round((Date.now() - Date.parse(t)) / 1000); return s < 90 ? `${s} с назад` : s < 5400 ? `${Math.round(s / 60)} мин назад` : `${Math.round(s / 3600)} ч назад`; };
   const LG = { epl: 'АПЛ', bundesliga: 'Бундеслига', laliga: 'Ла Лига', seriea: 'Серия А', ligue1: 'Лига 1', por: 'Португалия' };
   const EC = { ucl: 'ЛЧ', uel: 'ЛЕ', uecl: 'ЛК' };
   const STAGE = { league: 'общий этап', playoff: 'стыки плей-офф', r16: '1/8 финала', qf: '1/4 финала', sf: '1/2 финала', final: 'финал', winner: 'победитель' };
   const STAGE_K = { league: 0, playoff: 0, r16: 0.25, qf: 0.5, sf: 0.75, final: 1, winner: 1.5 };
-  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки', uefa: 'Рейтинг UEFA' };
+  const ACT = { requote: 'Перестановка сетки', enabled: 'Бот включён', disabled: 'Бот выключен', stopped: 'Заявки бота сняты', buyout: 'Выкуп акций у держателей', ingest: 'Данные FlashScore', interest: 'Интерес болельщиков', error: 'Ошибка', later: 'Отложенные заявки', uefa: 'Рейтинг UEFA', restock: 'Докупка из стакана' };
   let D = null, timer = null, busy = false, tab = 'clubs', touched = 0;
 
   async function load() {
@@ -111,6 +111,7 @@
           + (same ? `<span class="ord"><b>Без изменений:</b> ${same} заявок</span>` : '');
       const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · центр ${fmt(d.center ?? d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} ${orders}`
         : l.action === 'later' ? `<span class="ord"><b>Выставлено по таймеру:</b>${(d.placed || []).map(([side, p, n, k]) => chip([side, p, n]).replace('</i>', k === 'wall' ? ' · страховка</i>' : '</i>')).join('')}</span>`
+        : l.action === 'restock' ? `запас ${fmt(d.had)} из нормы ${fmt(d.norm)} (меньше половины) → купил ${fmt(d.bought)} из ${fmt(d.wanted)} акц. не дороже ${fmt(d.max_price)}${d.bought < d.wanted ? '; остальное не продавали по такой цене' : ''}`
         : l.action === 'uefa' ? `обновлено мест: ${fmt(d.clubs)} (данные UEFA от ${esc(String(d.updated || '').slice(0, 10))})`
         : l.action === 'buyout' ? `${fmt(d.shares)} акц. за ${fmt(d.coins)} коинов, начислено ${fmt(d.credited)}`
         : l.action === 'ingest' ? `строк таблиц ${d.table_rows}, еврокубки ${d.eurocups}, лайв ${d.live}`
@@ -118,20 +119,20 @@
       return `<div class="mb-log ${l.action}"><span class="num">${time(l.at)}</span><span><b>${ACT[l.action] || l.action}${l.name ? ` · ${esc(l.name)}` : ''}</b><small>${what}</small></span><span class="num">${l.ms != null ? `${fmt(l.ms, 0)} мс` : ''}</span></div>`;
     }).join('');
     const sc = q('#sxBot .sx-cb.mb'), top = sc ? sc.scrollTop : 0;
-    q('#sxBot').innerHTML = head() + `<div class="sx-cb mb">
+    (window.morphHTML || ((el, h) => { el.innerHTML = h; }))(q('#sxBot'), head() + `<div class="sx-cb mb">
       <div class="mb-top"><div><b>${c.enabled ? 'Работает' : 'Выключен'}</b><small>${c.enabled ? 'Ставит и переставляет заявки' : 'Заявок бота нет в стакане'}</small></div>
         <button class="mb-sw ${c.enabled ? 'on' : ''}" data-botsw role="switch" aria-checked="${c.enabled}" aria-label="Включить или выключить бота" ${busy ? 'disabled' : ''}><i></i></button></div>
       <div class="mb-kpi">
         <div><small>Реакция за час</small><b class="num">${r.n ? `${fmt(r.avg_ms, 0)} мс` : '—'}</b><small>макс. ${r.n ? `${fmt(r.max_ms, 0)} мс` : '—'} · ${fmt(r.n)} раз</small></div>
         <div><small>Коины бота</small><b class="num">${fmt((w.available || 0) / 100)}</b><small>в заявках ${fmt((w.locked || 0) / 100)}</small></div>
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
-        <div><small>Рейтинг UEFA</small><b>${ago(f.uefa)}</b><small>каждую пятницу в 10:07</small></div>
+        <div><small>Рейтинг UEFA</small><b>${ago(f.uefa)}</b><small>каждую пятницу в 09:07 (Кипр)</small></div>
       </div>
       <p class="mb-note"><b>Опорная цена</b> = ${fmt(+(c.base_coins || 10000))} коинов × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса; пересчитывается после каждого обновления таблиц. Бот держит цену вокруг <b>рабочей опорной</b>: она идёт к формуле не быстрее 10% в день, поэтому рынок не выбрасывает за коридор. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       ${tab === 'clubs' ? `${overview()}<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}
-    </div>`;
+    </div>`);
     const sc2 = q('#sxBot .sx-cb.mb'); if (sc2 && top) sc2.scrollTop = top;
   }
 

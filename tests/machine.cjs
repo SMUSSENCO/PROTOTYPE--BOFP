@@ -202,6 +202,25 @@ function main() {
     // eurocup play-off: each stage adds a bigger share of the cup bonus (Champions League 15 %)
     const ks = ['league', 'r16', 'qf', 'sf', 'final', 'winner'].map(st => { sql(`update mm.eurocups set comp = 'ucl', stage = '${st}', pos = 1, played = 8 where club_id = 1`); sql('select mm.recompute()'); return +sql('select k_ec from mm.state where club_id = 1'); });
     check('play-off stages: 1.225 → 1.2625 → 1.30 → 1.3375 → 1.375 → 1.45', ks.map(k => k.toFixed(4)).join(',') === '1.2250,1.2625,1.3000,1.3375,1.3750,1.4500', ks.join(','));
+    // restocking: a bot below half its norm buys up to 5 % of the norm from the book, never above working price + 1 %, nothing left resting
+    {
+      const club = 13;
+      sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
+      const give = +sql(`select greatest(0, qty - (select q_target from mm.state where club_id = ${club}) / 4) from holdings where account_id = mm.account() and instrument_id = ${club}`);
+      sql(`update holdings set qty = qty - ${give} where account_id = mm.account() and instrument_id = ${club}`);
+      sql(`update holdings set qty = qty + ${give} where account_id = (select id from accounts where login = 'holder-1') and instrument_id = ${club}`);
+      sql(`update mm.config set enabled = true`); sql(`update mm.state set restock_at = null where club_id = ${club}`);
+      const t1 = +sql('select coalesce(max(id), 0) from trades');
+      sql(`select mm.restock()`); mmErrors();
+      const [wanted, bought, maxp] = rows(`select (detail->>'wanted')::int, (detail->>'bought')::int, (detail->>'max_price')::int from mm.log where club_id = ${club} and action = 'restock' order by id desc limit 1`)[0].map(Number);
+      const [norm, work] = rows(`select q_target, p_work from mm.state where club_id = ${club}`)[0].map(Number);
+      check('restock: buys at most 5 % of the norm', wanted === Math.max(1, Math.ceil(norm * 0.05)) && bought <= wanted, `${bought}/${wanted}, norm ${norm}`);
+      check('restock: never above the working price + 1 %', maxp === Math.floor(work * 1.01) && sql(`select count(*) from trades where id > ${t1} and price > ${maxp}`) === '0');
+      check('restock: nothing is left resting in the book', sql(`select count(*) from orders where account_id = mm.account() and instrument_id = ${club} and side = 'buy' and status in ('open','partial') and price = ${maxp}`) === '0');
+      sql(`select mm.restock()`);
+      check('restock: waits 10 minutes before the next portion', sql(`select count(*) from mm.log where club_id = ${club} and action = 'restock'`) === '1');
+      newTrades(t1); invariants(total);
+    }
     // switched off: the bot leaves the book and nothing waits
     sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
     check('switched off: no bot orders left', sql(`select count(*) from orders where account_id = mm.account() and status in ('open','partial')`) === '0');

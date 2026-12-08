@@ -175,7 +175,8 @@
   let STATUS = DEMO ? 'demo' : 'loading', LIVE = false, ERRMSG = '', LOADING = null, AGAIN = false, LAST = 0;
   const HOLD = {}, CANDLES = {};
   if (!DEMO) { CLUBS.length = 0; Object.keys(CLUB).forEach(k => delete CLUB[k]); Object.keys(MINE).forEach(k => delete MINE[k]); ORDERS.length = 0; BALANCE = 0; watch = new Set(['Real Madrid', 'Bayern Munich']); }
-  const mskDate = iso => new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(0, 10);
+  // dates as in Cyprus (the market's time zone)
+  const mskDate = iso => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Nicosia' });
   const ST = { open: 'active', partial: 'active', filled: 'done', cancelled: 'cancelled' };
 
   function apply(snap) {
@@ -374,19 +375,46 @@
   }
 
   /* ---------- shell ---------- */
+  /* ---------- smooth redraw: patch the page instead of rebuilding it (nothing blinks, images stay, scroll stays) ---------- */
+  function morphKids(a, b) {
+    const an = [...a.childNodes], bn = [...b.childNodes];
+    for (let i = 0; i < bn.length; i++) {
+      const x = an[i], y = bn[i];
+      if (!x) { a.appendChild(y); continue; }
+      if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || (x.nodeType === 1 && (x.id || '') !== (y.id || ''))) { a.replaceChild(y, x); continue; }
+      if (x.nodeType === 3 || x.nodeType === 8) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+      if (x.nodeType !== 1) continue;
+      for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+      for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+      if (x.tagName === 'INPUT' || x.tagName === 'TEXTAREA') { if (document.activeElement !== x && x.value !== y.value) x.value = y.value; continue; }
+      morphKids(x, y);
+    }
+    for (let i = an.length - 1; i >= bn.length; i--) if (an[i].parentNode === a) a.removeChild(an[i]);
+  }
+  function morph(el, html) {
+    if (!el) return;
+    if (!el.firstChild) { el.innerHTML = html; return; }
+    const t = document.createElement(el.tagName); t.innerHTML = html; morphKids(el, t);
+  }
+  window.morphHTML = morph;
+
   function render() {
     const el = q('#stocks');
     const body = S.tab === 'summary' ? summary() : S.tab === 'market' ? market() : portfolio();
-    el.innerHTML = `<div class="sx-top"><div class="sx-hd"><h1>Биржа акций</h1><div class="grp">${ACC && ACC.login === 'owner' ? '<button class="sx-botbtn" data-bot aria-label="Маркетмейкер">Бот</button>' : ''}<div class="balance glass num"><span>${fmt(BALANCE)}</span>${COIN()}</div><button class="icon-btn avatar" data-profile aria-label="Профиль">${AVATAR}</button></div></div>
+    morph(el, `<div class="sx-top"><div class="sx-hd"><h1>Биржа акций</h1><div class="grp">${ACC && ACC.login === 'owner' ? '<button class="sx-botbtn" data-bot aria-label="Маркетмейкер">Бот</button>' : ''}<div class="balance glass num"><span>${fmt(BALANCE)}</span>${COIN()}</div><button class="icon-btn avatar" data-profile aria-label="Профиль">${AVATAR}</button></div></div>
       <div class="seg sx-seg" role="tablist">${[['summary', 'Сводка'], ['market', 'Рынок'], ['portfolio', 'Портфель']].map(([k, l]) => `<button role="tab" data-tab2="${k}" aria-selected="${k === S.tab}">${l}</button>`).join('')}</div></div>
-      ${banner()}<div class="sx-scroll" id="sxScroll">${body}</div>`;
+      ${banner()}<div class="sx-scroll" id="sxScroll">${body}</div>`);
   }
   // re-rendering must not jump: keep the vertical position and every horizontal filter strip where it was
   const STRIPS = '.sx-chips,.sx-lgs,.sx-chips2';
   const keepScroll = (fn, root = '#stocks', sc = '#sxScroll') => {
     const box = q(sc), top = box ? box.scrollTop : 0, xs = [...document.querySelectorAll(`${root} :is(${STRIPS})`)].map(e => e.scrollLeft);
+    // in the book the spread line is the anchor: it keeps its place on the screen whatever appears above it
+    const sp0 = sc === '#sxCardBody' && box && q('#sxCard .sx-ob .obm'), off = sp0 ? sp0.getBoundingClientRect().top - box.getBoundingClientRect().top : null;
     fn();
     const n = q(sc); if (n) n.scrollTop = top;
+    const sp1 = off != null && n && q('#sxCard .sx-ob .obm');
+    if (sp1 && !S.center) n.scrollTop += sp1.getBoundingClientRect().top - n.getBoundingClientRect().top - off;
     if (S.center && sc === '#sxCardBody') centerBook();
     document.querySelectorAll(`${root} :is(${STRIPS})`).forEach((e, i) => { if (xs[i] != null) e.scrollLeft = xs[i]; });
   };
@@ -408,9 +436,9 @@
     });
   }
   const tLabel = (t, long) => new Date(t).toLocaleString('ru-RU', S.period === 'live' || S.period === '1d'
-    ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow', ...(long ? { day: 'numeric', month: 'short' } : {}) }
-    : S.period === '1y' && !long ? { month: 'short', year: 'numeric', timeZone: 'Europe/Moscow' }
-    : { day: 'numeric', month: 'short', timeZone: 'Europe/Moscow', ...(long ? { weekday: 'short', ...(S.period === '6m' || S.period === '1y' ? { year: 'numeric' } : {}) } : {}) }).replace(' г.', '');
+    ? { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Nicosia', ...(long ? { day: 'numeric', month: 'short' } : {}) }
+    : S.period === '1y' && !long ? { month: 'short', year: 'numeric', timeZone: 'Europe/Nicosia' }
+    : { day: 'numeric', month: 'short', timeZone: 'Europe/Nicosia', ...(long ? { weekday: 'short', ...(S.period === '6m' || S.period === '1y' ? { year: 'numeric' } : {}) } : {}) }).replace(' г.', '');
   const fmtBig = v => v >= 1e6 ? `${fmt(v / 1e6, 1)} М` : v >= 1e3 ? `${fmt(v / 1e3, 0)} к` : fmt(v);
   function chartSVG(c) {
     const pts = SERIES = series(c), n = pts.length;
@@ -464,7 +492,7 @@
     const gen = Array.from({ length: 40 }, () => { t -= (1 + Math.floor(r() * 12)) * 60000; const p = Math.round(prev * (1 + (r() - 0.5) * 0.004)); const up = p >= prev; prev = p; return { t, s: 1 + Math.floor(r() * 4), p, up }; });
     const rows = STATUS !== 'demo' ? (TRADES[c.n] || []) : [...(TRADES[c.n] || []), ...gen];
     if (!rows.length) return `<p class="sx-empty">${TRADES[c.n] ? 'Сделок пока нет' : 'Загрузка сделок…'}</p>`;
-    return `<div class="sx-trades"><div class="trh"><span>Время</span><span>Объём</span><span>Цена</span></div><div class="trl">${rows.map(x => `<div class="trr"><span class="num">${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span class="num">${x.s}</span><span class="num ${x.up ? 'up' : 'dn'}">${fmt(x.p)}</span></div>`).join('')}</div></div>`;
+    return `<div class="sx-trades"><div class="trh"><span>Время</span><span>Объём</span><span>Цена</span></div><div class="trl">${rows.map(x => `<div class="trr"><span class="num">${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Nicosia' })}</span><span class="num">${x.s}</span><span class="num ${x.up ? 'up' : 'dn'}">${fmt(x.p)}</span></div>`).join('')}</div></div>`;
   }
   function detail() {
     const c = CLUB[S.club]; if (!c) return;
@@ -476,7 +504,7 @@
     else if (S.dTab === 'book') pane = bookHTML(c);
     else if (S.dTab === 'trades') pane = tradesHTML(c);
     else pane = ordersHTML(mineOrders, 'd');
-    q('#sxCard').innerHTML = `<div class="sx-ch"><button class="ib" data-cclose aria-label="Назад">${ICO.back}</button><span class="ttl">${crest(c.n)}${esc(c.n)}</span>
+    morph(q('#sxCard'), `<div class="sx-ch"><button class="ib" data-cclose aria-label="Назад">${ICO.back}</button><span class="ttl">${crest(c.n)}${esc(c.n)}</span>
         <button class="ib star ${watch.has(c.n) ? 'on' : ''}" data-watch aria-label="${watch.has(c.n) ? 'Убрать из избранного' : 'В избранное'}">${watch.has(c.n) ? ICO.starOn : ICO.star}</button></div>
       ${tasksHTML(c)}
       <div class="sx-cb fixed">
@@ -488,7 +516,7 @@
         <div class="seg sx-dt" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-dtab="${k}" aria-selected="${k === S.dTab}">${l}${k === 'orders' && mineOrders.some(o => o.st === 'active') ? `<i class="badge num">${mineOrders.filter(o => o.st === 'active').length}</i>` : ''}</button>`).join('')}</div>
       </div>
       <div class="sx-pane ${S.dTab}" id="sxCardBody">${pane}</div>
-      <div class="sx-cta"><button class="b buy" data-trade="buy">${ICO.buy}Купить</button><button class="b sell" data-trade="sell">${ICO.sell}Продать</button></div>`;
+      <div class="sx-cta"><button class="b buy" data-trade="buy">${ICO.buy}Купить</button><button class="b sell" data-trade="sell">${ICO.sell}Продать</button></div>`);
   }
   // the whole book scrolls inside its pane; it opens with the spread in the middle
   function centerBook() {
@@ -631,7 +659,7 @@
         <div class="o2"><span class="oclub" data-oclub="${esc(c.n)}" role="link">${crest(c.n)}<b>${esc(c.n)}</b></span><span class="num">${o.type === 'market' ? (o.price ? `≈ ${fmt(o.price)}` : 'по рынку') : `${o.side === 'buy' ? 'до' : 'от'} ${fmt(o.price)}`}${o.price ? COIN() : ''}</span><span class="oq num"><b>${o.done}</b> / ${o.qty}</span></div>
         <div class="ob"><i style="width:${Math.round(o.done / o.qty * 100)}%"></i></div>
         <div class="ft"><div class="fr fh"><span>Дата</span><span>Объём</span><span>Цена за акцию</span></div>
-          ${fl.length ? fl.map(x => `<div class="fr num"><span>${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Moscow' })}</span><span>${x.n}</span><span>${fmt(x.p)}</span></div>`).join('') : '<p class="fe">Сделок пока нет</p>'}
+          ${fl.length ? fl.map(x => `<div class="fr num"><span>${new Date(x.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Nicosia' })}</span><span>${x.n}</span><span>${fmt(x.p)}</span></div>`).join('') : '<p class="fe">Сделок пока нет</p>'}
           <div class="fr tot num"><span>Итого</span><span>${tq}</span><span>${tq ? `${fmt(tv)}` : '—'}</span></div></div>
         <div class="sx-info"><p>Со всех сделок по заявке взимается комиссия 0,5%${tq ? `: <b>${fmt(fl.reduce((a, x) => a + feeOf(x.p, x.n), 0), 2)}</b>${COIN()}` : ''}.</p><p>${lock}</p></div>
       </div></div>
@@ -666,7 +694,7 @@
     S.menu = { id, ctx: el.closest('#sxCard') ? 'd' : '' };
     el.classList.add('held');
     const m = q('#sxMenu');
-    m.innerHTML = `<div class="mb" role="menu">${o.st === 'active' ? `<button class="x" role="menuitem" data-mcan>${ICO.close}Отменить заявку</button>` : `<button role="menuitem" data-mopen>${ICO.chev}Открыть заявку</button>`}<button role="menuitem" data-msel>${ICO.check}Выбрать несколько</button></div>`;
+    m.innerHTML = `<div class="mb" role="menu">${o.st === 'active' ? `<button class="x" role="menuitem" data-mcan>${ICO.close}Отменить заявку</button>` : `<button role="menuitem" data-mopen>${ICO.chev}Открыть заявку</button>`}${o.st === 'active' ? `<button role="menuitem" data-msel>${ICO.check}Выбрать несколько</button>` : ''}</div>`;
     m.hidden = false;
     const mb = m.firstElementChild, h = mb.offsetHeight, w = mb.offsetWidth;
     const top = r.bottom - 14 + h > innerHeight - 12 ? Math.max(12, r.top - h + 14) : r.bottom - 14;

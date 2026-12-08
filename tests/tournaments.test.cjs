@@ -608,12 +608,19 @@ async function check(name, fn) {
       assert.equal(await page.locator('#sxMenu').isVisible(), true, 'long press opens the menu');
       await page.locator('#sxMenu [data-msel]').click();
       assert.match(await page.locator('#sxSel').innerText(), /1 заявка выбрана/);
+      assert.match(await page.locator('#sxSel [data-selx]').evaluate(e => getComputedStyle(e).backgroundColor), /255, 212, 59/, '«Отмена» stands out: yellow with black text');
       await page.locator('#stocks .sx-pick[data-ord="73"]').click();
       assert.match(await page.locator('#sxSel').innerText(), /2 заявки выбраны/);
       assert.match(await page.locator('#sxSelGo').innerText(), /Отменить 2 заявки/);
       await page.locator('#sxSelGo [data-selgo]').click();
       assert.equal(await page.locator('#stocks .sx-ord.cancelled[data-ord="75"]').count() + await page.locator('#stocks .sx-ord.cancelled[data-ord="73"]').count(), 2, 'both orders cancelled');
       assert.equal(await page.locator('#sxSel').isVisible(), false);
+      // a finished order cannot be picked for cancelling: its long-press menu does not offer «select several»
+      await page.locator('#stocks [data-st="done"]').click(); await page.waitForTimeout(200);
+      const done = await page.locator('#stocks .sx-ord.done[data-ord]').first().getAttribute('data-ord');
+      await hold(+done);
+      assert.equal(await page.locator('#sxMenu').isVisible(), true, 'the menu opens'); assert.equal(await page.locator('#sxMenu [data-msel]').count(), 0, 'no «Выбрать несколько» on a finished order');
+      await page.mouse.click(5, 5); await page.waitForTimeout(200);
       await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('#stocks').isVisible(), false);
     });

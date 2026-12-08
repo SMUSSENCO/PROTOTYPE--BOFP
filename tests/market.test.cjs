@@ -179,6 +179,20 @@ async function check(name, fn) {
     assert.equal(big, last, 'the big price is the last trade');
   });
 
+  await check('a refresh patches the screen (nothing is rebuilt) and the yellow spread line keeps its place when orders appear above it', async () => {
+    await card(p1);
+    await p1.$eval('#sxCardBody', e => { e.scrollTop = Math.max(0, e.scrollTop - 120); });
+    const before = await p1.evaluate(() => { window.__ob = document.querySelector('#sxCard .sx-ob'); const sp = document.querySelector('#sxCard .sx-ob .obm'); return sp.getBoundingClientRect().top; });
+    assert.match(await p1.$eval('#sxCard .sx-ob .obm', e => getComputedStyle(e).backgroundColor), /255, 212, 59/, 'the spread line is yellow');
+    const ask = +sql(`select min(price) from order_book where instrument_id = ${inst} and side = 'sell'`);
+    for (const k of [3, 5, 8]) sql(`select place_order(${inst}, 'sell', 'limit', 1, ${ask + k}, '${acc('owner')}')`);   // three new price levels above the spread
+    await p1.evaluate(() => window.Stocks.load(true)); await p1.waitForTimeout(700);
+    const after = await p1.evaluate(() => document.querySelector('#sxCard .sx-ob .obm').getBoundingClientRect().top);
+    assert.ok(Math.abs(after - before) <= 2, `spread line moved ${before} → ${after}`);
+    assert.ok(await p1.evaluate(() => window.__ob.isConnected), 'the book element was patched, not replaced');
+    sql(`select public.cancel_orders(array_agg(id), '${acc('owner')}') from orders where account_id = '${acc('owner')}' and instrument_id = ${inst} and status = 'open' and qty = 1`);
+  });
+
   await check('pull to refresh reads new orders from the server', async () => {
     sql(`select place_order(${inst}, 'buy', 'limit', 7, ${bookDb('buy')[0][0]}, '${acc('test-5')}')`); // another account, straight on the server
     await p1.evaluate(() => {
