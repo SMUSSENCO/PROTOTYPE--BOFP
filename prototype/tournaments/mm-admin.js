@@ -20,20 +20,34 @@
   const head = () => `<div class="sx-ch"><button class="ib" data-botclose aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><span class="ttl">Маркетмейкер</span><span style="width:40px"></span></div>`;
 
   // every club in one table: what the reference price is made of and where the bot's price is now
+  // every club in one table; any column sorts (tap its title again to turn the order), chips filter by league and eurocup
+  let ov = { k: 'ref', dir: -1, lg: 'all', ec: 'all' };
+  const OVCOLS = [['name', 'Клуб'], ['lg', 'Лига'], ['str', 'Сила'], ['ec', 'Еврокубок'], ['ch', 'Шанс'], ['em', 'Множ. шанса'], ['base', 'Старт'], ['tot', 'Общий кф'], ['ref', 'Опорная'], ['last', 'Последняя сделка'], ['dev', 'От опорной']];
   function overview() {
     const k = (v, v0) => v == null || !v0 ? 1 : v / v0;
-    const rows = (D.clubs || []).map(x => {
-      const lg = x.strength == null ? null : x.strength - (+x.ec_bonus || 0), kS = k(x.strength, x.strength0), kE = k(x.e, x.e0), tot = kS * kE;
-      const last = x.last || x.p_mid, dev = x.p_ref ? last / x.p_ref - 1 : 0;
-      return `<tr><td>${crest(x.name)}${esc(x.name)}</td><td class="num">${lg == null ? '—' : fmt(lg, 2)}</td><td class="num">${x.ec_bonus ? fmt(+x.ec_bonus, 2) : '—'}</td>
-        <td class="num">${x.chance == null ? '—' : pct(x.chance, 1)}</td><td class="num">${x.played != null ? `${x.played}/${x.games}` : '—'}</td><td class="num">${x.chance_adj == null ? '—' : pct(x.chance_adj, 1)}</td>
-        <td class="num">${x.e == null ? '—' : fmt(+x.e, 3)}</td><td class="num">${fmt(x.base)}</td><td class="num">×${fmt(kS, 3)}</td><td class="num">×${fmt(kE, 3)}</td>
-        <td class="num"><b>×${fmt(tot, 3)}</b></td><td class="num"><b>${fmt(x.p_ref)}</b></td><td class="num ${dev > 0.005 ? 'up' : dev < -0.005 ? 'dn' : ''}">${fmt(last)} (${dev > 0 ? '+' : ''}${fmt(dev * 100, 1)}%)</td></tr>`;
-    }).join('');
-    return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p><div class="w"><table>
-      <thead><tr><th>Клуб</th><th>Лига</th><th>Еврокубки</th><th>Шанс по таблице</th><th>Сыграно</th><th>Шанс с учётом сезона</th><th>Множ. шанса</th><th>Старт</th><th>× сила</th><th>× шанс</th><th>Общий кф</th><th>Опорная</th><th>Последняя сделка</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <small>Опорная = Старт × общий кф; общий кф = (сила сейчас / сила на старте) × (множитель шанса сейчас / на старте). Сила = место в лиге × вес лиги + очки за место в еврокубке.
-      Шанс с учётом сезона = 50% + (шанс по таблице − 50%) × доля сыгранных матчей. Множитель шанса: ниже 50% — от 0,30 до 1; выше 50% — от 1 до 1,20 (+20% за верное место в еврокубках).</small></div>`;
+    let rows = (D.clubs || []).map(x => {
+      const last = x.last || x.p_mid;
+      return { x, name: x.name, lg: LG[x.league] || x.league, league: x.league, str: x.strength == null ? null : +x.strength, ecv: x.ec ? x.ec.comp : 'none',
+        ec: x.ec ? `${EC[x.ec.comp]} ${x.ec.pos}` : '—', ecs: x.ec ? { ucl: 3, uel: 2, uecl: 1 }[x.ec.comp] * 100 - x.ec.pos : 0,
+        ch: x.chance_adj == null ? null : +x.chance_adj, em: x.e == null ? null : +x.e, base: +x.base, tot: k(x.strength, x.strength0) * k(x.e, x.e0),
+        ref: +x.p_ref, last, dev: x.p_ref ? last / x.p_ref - 1 : 0 };
+    });
+    if (ov.lg !== 'all') rows = rows.filter(r => r.league === ov.lg);
+    if (ov.ec !== 'all') rows = rows.filter(r => r.ecv === ov.ec);
+    const key = ov.k === 'ec' ? 'ecs' : ov.k;
+    rows.sort((a, b) => { const va = a[key], vb = b[key]; if (va == null) return 1; if (vb == null) return -1; return (typeof va === 'string' ? va.localeCompare(vb, 'ru') : va - vb) * ov.dir; });
+    const chip = (attr, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-${attr}="${val}">${label}</button>`;
+    const leagues = [...new Set((D.clubs || []).map(x => x.league))];
+    const body = rows.map((r, i) => `<tr><td>${i + 1}. ${crest(r.name)}${esc(r.name)}</td><td>${r.lg}</td><td class="num">${r.str == null ? '—' : fmt(r.str, 2)}</td><td>${r.ec}</td>
+      <td class="num">${r.ch == null ? '—' : pct(r.ch, 0)}</td><td class="num">${r.em == null ? '—' : fmt(r.em, 3)}</td><td class="num">${fmt(r.base)}</td>
+      <td class="num"><b>×${fmt(r.tot, 3)}</b></td><td class="num"><b>${fmt(r.ref)}</b></td><td class="num">${fmt(r.last)}</td>
+      <td class="num ${r.dev > 0.005 ? 'up' : r.dev < -0.005 ? 'dn' : ''}">${r.dev > 0 ? '+' : ''}${fmt(r.dev * 100, 1)}%</td></tr>`).join('');
+    return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p>
+      <div class="f">${chip('ovlg', 'all', ov.lg, 'Все лиги')}${leagues.map(l => chip('ovlg', l, ov.lg, LG[l] || l)).join('')}</div>
+      <div class="f">${chip('ovec', 'all', ov.ec, 'Все')}${['ucl', 'uel', 'uecl'].map(c => chip('ovec', c, ov.ec, EC[c])).join('')}${chip('ovec', 'none', ov.ec, 'Без еврокубков')}</div>
+      <div class="w"><table><thead><tr>${OVCOLS.map(([c, l]) => `<th data-ovsort="${c}" class="${ov.k === c ? 'on' : ''}">${l}${ov.k === c ? (ov.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${body || '<tr><td colspan="11">Нет клубов</td></tr>'}</tbody></table></div>
+      <small>Нажмите на заголовок, чтобы отсортировать; ещё раз — обратный порядок. Шанс — вероятность попасть в еврокубки с учётом того, сколько сезона сыграно.
+      Опорная = Старт × общий кф. От опорной — насколько последняя сделка выше (+) или ниже (−) опорной цены.</small></div>`;
   }
   function draw() {
     const c = D.config, r = D.reaction || {}, w = D.wallet || {}, f = D.feeds || {};
@@ -61,7 +75,7 @@
           <p class="t">Как получилась опорная цена</p>
           ${row('Цена на старте', fmt(x.base), 'середина стакана в момент запуска бота')}
           ${row('× сила клуба', `×${fmt(kS, 3)}`, x.strength == null ? 'нет таблицы лиги' : `сила сейчас ${fmt(x.strength, 3)}${sLeague != null ? ` = место в лиге ${fmt(sLeague, 3)}${x.ec_bonus ? ` + еврокубки ${fmt(x.ec_bonus, 3)}` : ''}` : ''}; на старте была ${fmt(x.strength0, 3)}${kS === 1 ? ' → не изменилась' : ''}`)}
-          ${row('× шанс на еврокубки', `×${fmt(kE, 3)}`, chP == null ? 'нет таблицы лиги' : `по таблице ${chP}; сыграно ${x.played} из ${x.games} матчей → с учётом сезона ${pct(x.chance_adj, 1)} → множитель ${fmt(x.e, 3)} (от 0,30 до 1,20); на старте был ${fmt(x.e0, 3)}${Math.abs(kE - 1) < 0.0005 ? ' → не изменился' : ''}`)}
+          ${row('× шанс на еврокубки', `×${fmt(kE, 3)}`, chP == null ? 'нет таблицы лиги' : `шанс ${pct(x.chance_adj, 0)} (сыграно ${x.played} из ${x.games} матчей; по одной таблице было бы ${chP}) → множитель ${fmt(x.e, 3)} (от 0,30 до 1,20); на старте был ${fmt(x.e0, 3)}${Math.abs(kE - 1) < 0.0005 ? ' → не изменился' : ''}`)}
           ${row('= опорная цена', fmt(x.p_ref), `${fmt(x.base)} × ${fmt(kS, 3)} × ${fmt(kE, 3)}`)}
         </div>
         <p class="ch">Коридор ±${fmt(cor * 100)}% от опорной: ${fmt(ref * (1 - cor))} – ${fmt(ref * (1 + cor))}. Внутри игроки торгуют свободно.</p>
@@ -123,6 +137,8 @@
     clearInterval(wait);
     q('#sxBot').addEventListener('click', async e => {
       if (e.target.closest('[data-botclose]')) return close();
+      const so = e.target.closest('[data-ovsort]'); if (so) { const c = so.dataset.ovsort; ov = { ...ov, k: c, dir: ov.k === c ? -ov.dir : (c === 'name' || c === 'lg' ? 1 : -1) }; return draw(); }
+      const fl = e.target.closest('[data-ovlg], [data-ovec]'); if (fl) { if (fl.dataset.ovlg) ov.lg = fl.dataset.ovlg; else ov.ec = fl.dataset.ovec; return draw(); }
       const t = e.target.closest('[data-bottab]'); if (t) { tab = t.dataset.bottab; const sc = q('#sxBot .sx-cb.mb'); if (sc) sc.scrollTop = 0; return draw(); }
       if (e.target.closest('[data-botsw]') && D && !busy) {
         const on = !D.config.enabled;

@@ -172,7 +172,7 @@
   /* ---------- server mode: everything below comes from the market server (market-api.js) ----------
      The demo engine above runs only with ?demo in the address (automatic UI checks). */
   const DEMO = /[?&]demo\b/.test(location.search);
-  let STATUS = DEMO ? 'demo' : 'loading', LIVE = false, ERRMSG = '', LOADING = null, LAST = 0;
+  let STATUS = DEMO ? 'demo' : 'loading', LIVE = false, ERRMSG = '', LOADING = null, AGAIN = false, LAST = 0;
   const HOLD = {}, CANDLES = {};
   if (!DEMO) { CLUBS.length = 0; Object.keys(CLUB).forEach(k => delete CLUB[k]); Object.keys(MINE).forEach(k => delete MINE[k]); ORDERS.length = 0; BALANCE = 0; watch = new Set(['Real Madrid', 'Bayern Munich']); }
   const mskDate = iso => new Date(new Date(iso).getTime() + 3 * 3600e3).toISOString().slice(0, 10);
@@ -223,7 +223,8 @@
   // read everything again; redraw unless a sheet is open (then only the data changes)
   function load(redraw = true) {
     if (DEMO) return Promise.resolve();
-    if (LOADING) return LOADING;
+    // a change that comes while reading is not lost: one more read follows right after
+    if (LOADING) { AGAIN = AGAIN || redraw || 'quiet'; return LOADING; }
     LOADING = (async () => {
       try {
         apply(await Market.snapshot()); Object.keys(CANDLES).forEach(k => delete CANDLES[k]);
@@ -234,7 +235,7 @@
         keepScroll(render); if (S.club && CLUB[S.club]) keepScroll(detail, '#sxCard', '#sxCardBody');
         if (S.trade) tradeFoot();
       }
-    })().finally(() => { LOADING = null; });
+    })().finally(() => { LOADING = null; if (AGAIN) { const r = AGAIN === true; AGAIN = false; load(r); } });
     return LOADING;
   }
   function banner() {

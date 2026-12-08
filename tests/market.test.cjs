@@ -268,6 +268,21 @@ async function check(name, fn) {
     assert.equal(sql(`select count(*) from trades where id > ${id0} and ((seller_id = '${acc('mm')}' and fee_seller <> 0) or (buyer_id = '${acc('mm')}' and fee_buyer <> 0))`), '0');
   });
 
+  await check('reference price table: sorts by any column both ways and filters by league and eurocup', async () => {
+    const col = async i => po.$$eval('#sxBot .mb-ov tbody tr', (rs, i) => rs.filter(r => r.children.length > 1).map(r => r.children[i].textContent.trim()), i);
+    const num = v => +v.replace(/[^\d,−-]/g, '').replace(',', '.').replace('−', '-');
+    await po.click('#sxBot .mb-ov [data-ovsort="ref"]');                 // the table starts by «Опорная» ↓, so this turns it ↑
+    let v = (await col(8)).map(num); assert.deepEqual(v, [...v].sort((a, b) => a - b), 'ascending');
+    await po.click('#sxBot .mb-ov [data-ovsort="ref"]');
+    v = (await col(8)).map(num); assert.deepEqual(v, [...v].sort((a, b) => b - a), 'descending');
+    await po.click('#sxBot .mb-ov [data-ovlg="epl"]');
+    assert.ok((await col(1)).every(x => x === 'АПЛ'), 'only Premier League');
+    await po.click('#sxBot .mb-ov [data-ovec="ucl"]');
+    assert.ok((await col(3)).every(x => x.startsWith('ЛЧ')), 'only Champions League clubs');
+    await po.click('#sxBot .mb-ov [data-ovlg="all"]'); await po.click('#sxBot .mb-ov [data-ovec="all"]');
+    assert.equal((await col(0)).length, 28);
+  });
+
   await check('journal: each re-quote shows the removed and the placed bot orders; the 3-second refresh keeps the scroll', async () => {
     await po.click('#sxBot [data-bottab="log"]'); await po.waitForTimeout(3300);
     const txt = await po.textContent('#sxBot .mb-list');
