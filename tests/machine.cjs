@@ -1,0 +1,197 @@
+// Test machine for the market server: plays random orders of every kind for many players on a fresh copy of the local
+// database and after EVERY step checks all the books, the fees, the limits and the market maker's answer.
+//   node tests/machine.cjs [steps=300] [seed=1]
+// Needs the local Postgres of tests/market-local (port 5499, base database «m»).
+const { execFileSync } = require('child_process');
+const path = require('path');
+
+const STEPS = +(process.argv[2] || 300), SEED = +(process.argv[3] || 1);
+const PG = { host: '/var/tmp/pgmarket', port: 5499 };
+const DB = `machine_${process.pid}`;
+
+// ---------- psql helpers: admin (console) and a signed-in player (limits apply) ----------
+const run = (args, sql, env = {}) => execFileSync('psql', ['-h', PG.host, '-p', PG.port, ...args, '-v', 'ON_ERROR_STOP=1', '-qAtc', sql],
+  { encoding: 'utf8', env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const sql = q => run(['-U', 'postgres', '-d', DB], q);
+const rows = q => { const t = sql(q); return t ? t.split('\n').map(l => l.split('|')) : []; };
+// a player's call, the way the page makes it: role authenticated with the account's sign-in id
+function asPlayer(acc, q) {
+  try {
+    const out = run(['-U', 'authenticator', '-d', DB], `set role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ sub: acc.auth, role: 'authenticated' })}', false); ${q}`,
+      { PGPASSWORD: 'local' });
+    return { ok: true, out: out.split('\n').pop() };
+  } catch (e) { return { ok: false, err: String(e.stderr || e.message).split('\n').find(l => l.startsWith('ERROR:')) || String(e.message) }; }
+}
+
+// ---------- deterministic randomness ----------
+let s = SEED >>> 0 || 1;
+const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+const pick = a => a[Math.floor(rnd() * a.length)];
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+
+// ---------- checks ----------
+const fails = []; let checks = 0;
+const check = (name, ok, detail = '') => { checks++; if (!ok) fails.push(`step ${step}: ${name}${detail ? ' — ' + detail : ''}`); };
+let step = 0;
+
+function invariants(total) {
+  // 1. coins never appear or vanish: every wallet = its journal; the sum of all wallets stays the same
+  const [coins] = rows('select coalesce(sum(available + locked), 0) from wallets')[0];
+  check('coins are conserved', +coins === total.coins, `${coins} vs ${total.coins}`);
+  check('every wallet equals its journal', sql(`select count(*) from wallets w where available <> (select coalesce(sum(delta_available),0) from ledger l where l.account_id = w.account_id)
+    or locked <> (select coalesce(sum(delta_locked),0) from ledger l where l.account_id = w.account_id)`) === '0');
+  // 2. shares never appear or vanish
+  const shares = rows('select instrument_id, sum(qty) from holdings group by 1 order by 1').map(r => r.join(':')).join(',');
+  check('shares are conserved', shares === total.shares);
+  // 3. locked coins = open buy orders, reserved shares = open sell orders
+  check('locked coins = open buy orders', sql(`select count(*) from wallets w where locked <> coalesce((select sum(locked) from orders o where o.account_id = w.account_id and status in ('open','partial')), 0)`) === '0');
+  check('reserved shares = open sell orders', sql(`select count(*) from holdings h where reserved <> coalesce((select sum(qty - filled) from orders o where o.account_id = h.account_id and o.instrument_id = h.instrument_id and side = 'sell' and status in ('open','partial')), 0)`) === '0');
+  check('nothing negative', sql('select (select count(*) from wallets where available < 0 or locked < 0) + (select count(*) from holdings where qty < 0 or reserved < 0 or reserved > qty)') === '0');
+  // 4. orders are consistent
+  check('order states are consistent', sql(`select count(*) from orders where filled < 0 or filled > qty or (status = 'filled' and filled <> qty) or (status in ('open','partial') and filled >= qty)
+    or (status = 'partial' and filled = 0) or (type = 'market' and status in ('open','partial'))`) === '0');
+  // 5. the book is never crossed
+  check('best buy < best sell in every book', sql(`select count(*) from (select instrument_id, max(price) filter (where side='buy') b, min(price) filter (where side='sell') a from order_book group by 1) x where b >= a`) === '0');
+  // 6. the market maker holds at most 3 % of a club
+  check('market maker ≤ 3 % of every club', sql(`select count(*) from holdings h join (select instrument_id, sum(qty) t from holdings group by 1) s using (instrument_id) where h.account_id = mm.account() and h.qty > floor(s.t * 0.03)`) === '0');
+}
+
+function newTrades(fromId) {
+  // every trade: fee = 0.5 % rounded up to a hundredth on each side; nothing for the market maker
+  const bad = sql(`select count(*) from trades t where t.id > ${fromId} and (
+      fee_buyer <> case when buyer_id = mm.account() then 0 else ceil(price::numeric * qty / 2) end
+   or fee_seller <> case when seller_id = mm.account() then 0 else ceil(price::numeric * qty / 2) end)`);
+  check('fees: 0.5 % per side, 0 for the market maker', bad === '0', `${bad} bad trades`);
+  // the trade happens at the resting order's price and inside both orders' limits
+  const badPx = sql(`select count(*) from trades t join orders b on b.id = t.buy_order_id join orders s on s.id = t.sell_order_id where t.id > ${fromId} and (
+      (b.type = 'limit' and t.price > b.price) or (s.type = 'limit' and t.price < s.price)
+   or (t.taker_side = 'buy' and t.price <> s.price) or (t.taker_side = 'sell' and t.price <> b.price))`);
+  check('price: the resting order\'s price, inside both limits', badPx === '0', `${badPx} bad trades`);
+}
+
+// ---------- the market maker's answer to a player's trade ----------
+function mmTick() {
+  // the 0.5 s pause and the 1…30 s staging are played here by moving the clock of the queue back
+  sql(`update mm.queue set queued_at = queued_at - interval '1 second'`);
+  sql(`select mm.process('machine')`);
+  sql(`update mm.pending set due_at = now() - interval '1 second'`);
+  sql(`select mm.process('machine')`);
+}
+function mmAnswer(club, lastTradeId) {
+  const queued = sql(`select count(*) from mm.queue where club_id = ${club}`);
+  check('a player\'s trade queues the stock for the bot', queued === '1');
+  mmTick();
+  const [center, pref, l1a, l1b, spread] = rows(`select center, p_ref, l1_ask, l1_bid, spread from mm.state where club_id = ${club}`)[0].map(Number);
+  const [lastPx] = rows(`select price from trades where id = ${lastTradeId}`)[0].map(Number);
+  const want = Math.max(pref * 0.7, Math.min(pref * 1.3, lastPx));
+  check('the bot re-centres on the player\'s trade (inside its ±30 % corridor)', Math.abs(center - want) <= 1, `centre ${center}, trade ${lastPx}, ref ${pref}`);
+  const log = sql(`select detail->>'reason' || '|' || coalesce(detail->'after'->>'trade','') from mm.log where club_id = ${club} and action = 'requote' order by id desc limit 1`);
+  check('the journal names the trade it answers', log === `trade|${lastTradeId}`, log);
+  if (l1a && l1b) check('the bot\'s best buy and sell sit around its centre', l1b < center * 1.02 && l1a > center * 0.98 && l1b < l1a, `${l1b} / ${l1a} around ${center}`);
+  check('no bot order waits after its time', sql(`select count(*) from mm.pending where club_id = ${club}`) === '0');
+}
+
+// ---------- the reference prices follow the formula ----------
+function formula() {
+  const bad = sql(`select count(*) from mm.state s, mm.config c where abs(s.p_ref - c.base_coins * s.k_uefa * s.k_league * s.k_pos * s.k_ec * s.k_ch) > 0.01
+    or s.k_uefa not between 0.85 and 1.15 or s.k_pos not between 0.70 and 1.30 or s.k_ch not between 0.80 and 1.20 or s.k_ec not between 1 and 1.23`);
+  check('reference price = 10 000 × UEFA × league × place × eurocups × chance, coefficients in range', bad === '0', `${bad} clubs off`);
+}
+
+// ---------- the game ----------
+function main() {
+  execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'postgres', '-qc', `create database ${DB} template m`]);
+  const counts = {};
+  const count = k => { counts[k] = (counts[k] || 0) + 1; };
+  try {
+    execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', DB, '-v', 'ON_ERROR_STOP=1', '-qf', path.join(__dirname, 'market-local/mm-data.sql')]);
+    sql(`update mm.config set enabled = true, recomputed_at = null`);
+    sql(`insert into mm.queue (club_id, reason) select club_id, 'enabled' from mm.state on conflict do nothing`);
+    mmTick();
+    formula();
+    const players = rows(`select id, auth_user_id, login from accounts where login like 'test-%' order by login`).map(([id, auth, login]) => ({ id, auth, login }));
+    const clubs = rows(`select id from instruments order by id`).map(r => +r[0]);
+    const total = { coins: +sql('select sum(available + locked) from wallets'), shares: rows('select instrument_id, sum(qty) from holdings group by 1 order by 1').map(r => r.join(':')).join(',') };
+    invariants(total);
+
+    for (step = 1; step <= STEPS; step++) {
+      const p = pick(players);
+      let kind = pick(['market-buy', 'market-buy', 'market-sell', 'market-sell', 'limit-buy', 'limit-sell', 'limit-buy-cross', 'limit-sell-cross', 'cancel',
+        'too-big', 'over-hold', 'sell-more-than-free', 'no-coins']);
+      // a sale is tried on a club the player holds free shares of (if any)
+      const mine = rows(`select instrument_id from holdings where account_id = '${p.id}' and qty - reserved > 0`).map(r => +r[0]);
+      const club = /sell/.test(kind) && kind !== 'sell-more-than-free' && mine.length ? pick(mine) : pick(clubs);
+      const [held, bid, ask] = rows(`select held, coalesce(bid, 0), coalesce(ask, 0) from quotes where instrument_id = ${club}`)[0].map(Number);
+      const mid = bid && ask ? (bid + ask) / 2 : bid || ask;
+      const maxOrder = Math.max(1, Math.floor(held * 0.02)), maxHold = Math.floor(held * 0.03);
+      const [own, res] = (rows(`select qty, reserved from holdings where account_id = '${p.id}' and instrument_id = ${club}`)[0] || [0, 0]).map(Number);
+      const openBuy = +sql(`select coalesce(sum(qty - filled), 0) from orders where account_id = '${p.id}' and instrument_id = ${club} and side = 'buy' and status in ('open','partial')`);
+      const [avail] = rows(`select available from wallets where account_id = '${p.id}'`)[0].map(Number);
+      const t0 = +sql('select coalesce(max(id), 0) from trades');
+      let side, type, qty, price = null, expectErr = null, own0 = null, lent = 0;
+      if (kind === 'cancel') {
+        const ids = rows(`select id from orders where account_id = '${p.id}' and status in ('open','partial') order by random() limit ${int(1, 3)}`).map(r => r[0]);
+        if (!ids.length) { count('cancel (nothing open)'); continue; }
+        const r = asPlayer(p, `select public.cancel_orders(array[${ids.join(',')}]::bigint[])`);
+        check('player cancels own orders', r.ok, r.err);
+        check('cancelled orders are closed', sql(`select count(*) from orders where id in (${ids.join(',')}) and status in ('open','partial')`) === '0');
+        count('cancel'); invariants(total); continue;
+      }
+      if (kind.startsWith('market')) { type = 'market'; side = kind.endsWith('buy') ? 'buy' : 'sell'; qty = int(1, 40); }
+      else if (kind.startsWith('limit')) {
+        type = 'limit'; side = kind.includes('buy') ? 'buy' : 'sell'; qty = int(1, 40);
+        const cross = kind.endsWith('cross');
+        price = Math.max(1, Math.round(side === 'buy' ? (cross ? (ask || mid) * (1 + rnd() * 0.01) : mid * (1 - 0.002 - rnd() * 0.03)) : (cross ? (bid || mid) * (1 - rnd() * 0.01) : mid * (1 + 0.002 + rnd() * 0.03))));
+      } else if (kind === 'too-big') { type = pick(['market', 'limit']); side = pick(['buy', 'sell']); qty = maxOrder + int(1, 50); price = type === 'limit' ? Math.round(mid) : null; }
+      else if (kind === 'over-hold') {
+        type = 'limit'; side = 'buy'; price = Math.max(1, Math.round(mid * 0.72));
+        let have = own + openBuy;
+        while (have + maxOrder <= maxHold) {   // resting buys count towards the 3 % as if bought
+          const r0 = asPlayer(p, `select public.place_order(${club}, 'buy', 'limit', ${maxOrder}, ${price})`);
+          check('a resting buy inside the 3 % is accepted', r0.ok, r0.err); if (!r0.ok) break;
+          have += maxOrder; count('over-hold: room filled');
+        }
+        qty = maxOrder; invariants(total);
+        own0 = have - openBuy;
+      }
+      else if (kind === 'sell-more-than-free') { type = 'limit'; side = 'sell'; qty = own - res + int(1, 5); price = Math.round(mid * 1.3); }
+      else if (kind === 'no-coins') {
+        type = 'limit'; side = 'buy'; qty = Math.max(1, Math.min(10, maxHold - own - openBuy)); price = Math.max(1, Math.round(mid * 0.9));
+        if (own + openBuy + qty > maxHold) { count('no-coins (no room)'); continue; }
+        lent = avail - (price * qty * 100 - 1);          // leaves one hundredth less than the order needs
+        if (lent > 0) { sql(`select public._wallet('${p.id}', ${-lent}, 0, 'credit', null, null, 'test machine: coins set aside')`); sql(`select public._wallet((select id from accounts where login = 'owner'), ${lent}, 0, 'credit', null, null, 'test machine: coins set aside')`); }
+      }
+      // what the server must say, worked out before sending (the checks run in the same order as place_order)
+      if (qty > maxOrder) expectErr = 'order too large';
+      else if (side === 'buy' && (own0 ?? own) + openBuy + qty > maxHold) expectErr = 'holding limit';
+      else if (side === 'sell' && qty > own - res) expectErr = 'not enough free shares';
+      else if (side === 'buy' && type === 'limit' && price * qty * 100 + Math.ceil(price * qty / 2) > (lent > 0 ? avail - lent : avail)) expectErr = 'not enough coins';
+      const r = asPlayer(p, `select public.place_order(${club}, '${side}', '${type}', ${qty}, ${price == null ? 'null' : price})`);
+      if (expectErr) check(`${kind}: the server refuses with «${expectErr}»`, !r.ok && r.err.includes(expectErr), r.ok ? `accepted: ${r.out}` : r.err);
+      else if (side === 'buy' && type === 'market' && !r.ok && /not enough coins/.test(r.err)) { /* a market buy may be short of coins at deep prices */ }
+      else check(`${kind} ${qty} accepted`, r.ok, r.err);
+      count(r.ok ? kind : `${kind} (refused)`);
+      if (lent > 0) { sql(`select public._wallet((select id from accounts where login = 'owner'), ${-lent}, 0, 'credit', null, null, 'test machine: coins back')`); sql(`select public._wallet('${p.id}', ${lent}, 0, 'credit', null, null, 'test machine: coins back')`); }
+      newTrades(t0);
+      invariants(total);
+      // the bot answers every trade a player started
+      const last = sql(`select max(id) from trades where id > ${t0} and (case when taker_side = 'buy' then buyer_id else seller_id end) = '${p.id}'`);
+      if (last) { mmAnswer(club, +last); newTrades(t0); invariants(total); }
+      else if (step % 25 === 0) { mmTick(); invariants(total); }
+    }
+    formula();
+    // switched off: the bot leaves the book and nothing waits
+    sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
+    check('switched off: no bot orders left', sql(`select count(*) from orders where account_id = mm.account() and status in ('open','partial')`) === '0');
+    check('switched off: nothing waits to be placed', sql('select count(*) from mm.pending') === '0');
+    invariants(total);
+  } finally {
+    execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'postgres', '-qc', `drop database if exists ${DB} with (force)`]);
+  }
+  console.log(`\nTest machine: ${STEPS} steps, seed ${SEED}`);
+  Object.entries(counts).sort().forEach(([k, n]) => console.log(`  ${k.padEnd(32)} ${n}`));
+  const trades = '';
+  console.log(`\n${checks - fails.length}/${checks} checks passed${trades}`);
+  if (fails.length) { console.log('\nFailures:'); [...new Set(fails)].slice(0, 40).forEach(f => console.log('  ✗ ' + f)); process.exit(1); }
+}
+main();

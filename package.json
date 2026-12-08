@@ -8,6 +8,7 @@
     "test:market-demo": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/market-demo.test.cjs",
     "flashscore": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tools/flashscore/scrape.cjs",
     "test:live": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tests/live.test.cjs",
-    "flashscore:feed": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tools/flashscore/feed.cjs"
+    "flashscore:feed": "NODE_PATH=${NODE_PATH:-$(npm root -g)} node tools/flashscore/feed.cjs",
+    "test:machine": "node tests/machine.cjs 200 1"
   }
 }
