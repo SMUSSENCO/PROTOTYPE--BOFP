@@ -294,6 +294,8 @@ async function check(name, fn) {
     await po.click('#sxBot .mb-ov [data-ovec="ucl"]');
     assert.ok((await col(7)).every(x => x.startsWith('ЛЧ')), 'only Champions League clubs');
     await po.click('#sxBot .mb-ov [data-ovlg="all"]'); await po.click('#sxBot .mb-ov [data-ovec="all"]');
+    await po.$eval('#sxBot .mb-note', e => e.scrollIntoView()); await po.screenshot({ path: path.join(__dirname, '__screenshots__', 'mm-overview.png') });
+    assert.equal(await po.$eval('#sxBot details.mb-note', e => e.open), false, 'the explanation starts folded');
     assert.equal((await col(0)).length, 28);
   });
 

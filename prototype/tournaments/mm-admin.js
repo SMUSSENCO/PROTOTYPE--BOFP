@@ -21,6 +21,16 @@
   }
   const head = () => `<div class="sx-ch"><button class="ib" data-botclose aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><span class="ttl">Маркетмейкер</span><span style="width:40px"></span></div>`;
 
+  // the leagues' countries as small drawn flags (emoji flags differ from phone to phone; England has none on many)
+  const FLAG = {
+    epl: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="12.5" width="5" height="20" fill="#CE1124"/><rect y="7.5" width="30" height="5" fill="#CE1124"/></svg>',
+    laliga: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/></svg>',
+    bundesliga: '<svg viewBox="0 0 30 20"><rect width="30" height="7" fill="#000"/><rect y="6.67" width="30" height="6.67" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/></svg>',
+    seriea: '<svg viewBox="0 0 30 20"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE2B37"/></svg>',
+    ligue1: '<svg viewBox="0 0 30 20"><rect width="10" height="20" fill="#002395"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#ED2939"/></svg>',
+    por: '<svg viewBox="0 0 30 20"><rect width="12" height="20" fill="#006600"/><rect x="12" width="18" height="20" fill="#FF0000"/><circle cx="12" cy="10" r="3.6" fill="#FFCC00"/></svg>',
+  };
+  const NO_EC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
   // every club in one table; any column sorts (tap its title again to turn the order), chips filter by league and eurocup
   let ov = { k: 'ref', dir: -1, lg: 'all', ec: 'all' };
   const OVCOLS = [['name', 'Клуб'], ['lg', 'Лига'], ['uefa', 'UEFA место'], ['ku', 'кф UEFA'], ['kl', 'кф лиги'], ['pos', 'Место'], ['kp', 'кф места'],
@@ -38,7 +48,7 @@
     if (ov.ec !== 'all') rows = rows.filter(r => r.ecv === ov.ec);
     const key = ov.k === 'ec' ? 'ecs' : ov.k;
     rows.sort((a, b) => { const va = a[key], vb = b[key]; if (va == null || Number.isNaN(va)) return 1; if (vb == null || Number.isNaN(vb)) return -1; return (typeof va === 'string' ? va.localeCompare(vb, 'ru') : va - vb) * ov.dir; });
-    const chip = (attr, val, cur, label) => `<button class="chip ${cur === val ? 'on' : ''}" data-${attr}="${val}">${label}</button>`;
+    const chip = (attr, val, cur, label, name) => `<button class="chip ${cur === val ? 'on' : ''}${name ? ' ic' : ''}" data-${attr}="${val}"${name ? ` aria-label="${name}" title="${name}"` : ''}>${label}</button>`;
     const leagues = [...new Set((D.clubs || []).map(x => x.league))];
     const k3 = v => v == null || Number.isNaN(v) ? '—' : fmt(v, 3);
     const body = rows.map((r, i) => `<tr><td>${i + 1}. ${crest(r.name)}${esc(r.name)}</td><td>${r.lg}</td><td class="num">${r.uefa ?? '—'}</td><td class="num">${k3(r.ku)}</td><td class="num">${k3(r.kl)}</td>
@@ -46,8 +56,8 @@
       <td class="num">${fmt(r.season)}</td><td class="num"><b>×${fmt(r.tot, 3)}</b></td><td class="num"><b>${fmt(r.ref)}</b></td><td class="num">${fmt(r.work)}</td><td class="num">${fmt(r.last)}</td>
       <td class="num ${r.dev > 0.005 ? 'up' : r.dev < -0.005 ? 'dn' : ''}">${r.dev > 0 ? '+' : ''}${fmt(r.dev * 100, 1)}%</td></tr>`).join('');
     return `<div class="mb-ov"><p class="t">Опорные цены всех клубов</p>
-      <div class="f">${chip('ovlg', 'all', ov.lg, 'Все лиги')}${leagues.map(l => chip('ovlg', l, ov.lg, LG[l] || l)).join('')}</div>
-      <div class="f">${chip('ovec', 'all', ov.ec, 'Все')}${['ucl', 'uel', 'uecl'].map(c => chip('ovec', c, ov.ec, EC[c])).join('')}${chip('ovec', 'none', ov.ec, 'Без еврокубков')}</div>
+      <div class="f">${chip('ovlg', 'all', ov.lg, 'Все')}${leagues.map(l => chip('ovlg', l, ov.lg, FLAG[l] || LG[l] || l, LG[l] || l)).join('')}</div>
+      <div class="f">${chip('ovec', 'all', ov.ec, 'Все')}${['ucl', 'uel', 'uecl'].map(c => chip('ovec', c, ov.ec, EC[c])).join('')}${chip('ovec', 'none', ov.ec, NO_EC, 'Без еврокубков')}</div>
       <div class="w"><table><thead><tr>${OVCOLS.map(([c, l]) => `<th data-ovsort="${c}" class="${ov.k === c ? 'on' : ''}">${l}${ov.k === c ? (ov.dir < 0 ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${OVCOLS.length}">Нет клубов</td></tr>`}</tbody></table></div>
       <small>Опорная = ${fmt(base)} × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса. Старт сезона — цена до первого тура: ${fmt(base)} × UEFA × лига × участие в еврокубках.
       Рабочая опорная — по ней бот держит цену; она идёт к формуле не быстрее 10% в день. Нажмите на заголовок, чтобы отсортировать; ещё раз — обратный порядок. От рабочей — насколько последняя сделка выше (+) или ниже (−) рабочей опорной.</small></div>`;
@@ -128,7 +138,7 @@
         <div><small>FlashScore</small><b>${ago(f.tables)}</b><small>еврокубки: ${ago(f.eurocups)}</small></div>
         <div><small>Рейтинг UEFA</small><b>${ago(f.uefa)}</b><small>каждую пятницу в 09:07 (Кипр)</small></div>
       </div>
-      <p class="mb-note"><b>Опорная цена</b> = ${fmt(+(c.base_coins || 10000))} коинов × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса; пересчитывается после каждого обновления таблиц. Бот держит цену вокруг <b>рабочей опорной</b>: она идёт к формуле не быстрее 10% в день, поэтому рынок не выбрасывает за коридор. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p>
+      <details class="mb-note"><summary>Как работает бот: опорная цена, цена бота, запас</summary><p><b>Опорная цена</b> = ${fmt(+(c.base_coins || 10000))} коинов × кф UEFA × кф лиги × кф места × кф еврокубков × кф шанса; пересчитывается после каждого обновления таблиц. Бот держит цену вокруг <b>рабочей опорной</b>: она идёт к формуле не быстрее 10% в день, поэтому рынок не выбрасывает за коридор. <b>Цена бота</b> — середина его заявок: после каждой сделки игрока встаёт на её цену; без сделок стоит на месте, пока она в пределах ±${fmt((c.hold_band || 0.15) * 100)}% от опорной, а дальше очень медленно (${fmt((c.glide_per_hour || 0.005) * 100, 1)}% в час) возвращается к этой границе. Заявки бот ставит по очереди: ближняя сразу, следующие через 1–6 с, страховка на ±10 / 20 / 30% через 10 / 20 / 30 с. <b>Запас</b> — сколько акций у бота: норма ${fmt(c.target_share * 100)}%, максимум 3%.</p></details>
       <div class="seg mb-tabs" role="tablist">${[['clubs', 'Клубы'], ['log', 'Журнал']].map(([k, l]) => `<button role="tab" data-bottab="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</div>
       ${tab === 'clubs' ? `${overview()}<div class="mb-list">${clubs}</div>`
         : `<div class="mb-list">${log || '<p class="sx-empty">Записей нет</p>'}</div>`}
