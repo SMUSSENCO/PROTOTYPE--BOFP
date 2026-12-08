@@ -12,6 +12,7 @@
 
   function open() {
     q('#acSheet').innerHTML = `<span class="grab"></span><h3 class="sh-t">Аккаунт</h3><p class="ac-cap">Тестовый режим: переключение без выхода</p>
+      ${window.Install ? window.Install.row() : ''}
       <div class="ac-theme"><span>Тема</span><div class="seg" role="tablist">${[['dark', 'Тёмная'], ['light', 'Светлая']].map(([k, l]) => `<button role="tab" data-theme-set="${k}" aria-selected="${(document.documentElement.dataset.theme || 'dark') === k}">${l}</button>`).join('')}</div></div>
       <div class="sh-l" role="listbox">${ACCOUNTS.map(a => `<button role="option" data-acc="${a.login}" aria-selected="${a.login === cur}">${av(a)}<span>${esc(a.name)}<small>${a.note}</small></span>${a.login === cur ? '<i class="ac-on">Текущий</i>' : ''}</button>`).join('')}</div>`;
     q('#acSheet').classList.add('show'); q('#acScrim').classList.add('show');

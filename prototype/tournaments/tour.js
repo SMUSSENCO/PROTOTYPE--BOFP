@@ -1,7 +1,7 @@
 /* Guided tour of the tournaments screen: spotlight + tip, some steps wait for the user's tap.
-   Starts on every open; add ?notour to the URL to skip it. */
+   Hidden for now (owner's decision 2026-12-08): it starts only when the address has ?tour. */
 (() => {
-  if (/[?&]notour\b/.test(location.search)) return;
+  if (!/[?&]tour\b/.test(location.search) || /[?&]notour\b/.test(location.search)) return;
 
   const q = s => document.querySelector(s);
   const qa = s => [...document.querySelectorAll(s)];

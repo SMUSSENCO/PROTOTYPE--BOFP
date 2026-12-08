@@ -641,7 +641,7 @@ async function check(name, fn) {
     const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 2, reducedMotion: 'reduce', ignoreHTTPSErrors: true, colorScheme: 'dark' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(url);
+    await page.goto(url + '?tour');
     await check(`[${tag}] tour: 16 steps, «Далее» everywhere, yellow only for the action`, async () => {
       const tip = page.locator('.tour-tip');
       await tip.waitFor();
@@ -741,7 +741,7 @@ async function check(name, fn) {
 
   {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
-    await page.goto(url);
+    await page.goto(url + '?tour');
     await check('[390] tour can be skipped at any step', async () => {
       await page.locator('.tour-skip').click();
       await page.waitForTimeout(200);
