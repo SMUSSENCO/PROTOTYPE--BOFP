@@ -221,6 +221,26 @@ function main() {
       check('restock: waits 10 minutes before the next portion', sql(`select count(*) from mm.log where club_id = ${club} and action = 'restock'`) === '1');
       newTrades(t1); invariants(total);
     }
+    // pump and sell back: a player sweeps a thin book upwards and sells to the bot right after; he must not earn on it
+    {
+      const club = 13, pl = players.find(x => x.login === 'test-27') || players[6];
+      sql(`insert into mm.queue (club_id, reason) values (${club}, 'machine') on conflict do nothing`); mmTick();   // the bot's ladder is up
+      const ask = +sql(`select ask from quotes where instrument_id = ${club}`);
+      sql(`select public.cancel_orders(array_agg(o.id), o.account_id) from orders o join accounts a on a.id = o.account_id where o.instrument_id = ${club} and o.side = 'sell' and o.status in ('open','partial') and a.login <> 'mm' and o.price < ${ask} * 1.15 group by o.account_id`);
+      const c0 = +sql(`select available from wallets where account_id = '${pl.id}'`), own0 = +sql(`select coalesce((select qty from holdings where account_id = '${pl.id}' and instrument_id = ${club}), 0)`);
+      const r1 = asPlayer(pl, `select public.place_order(${club}, 'buy', 'market', 150, null)`); check('pump: the player buys through the thin book', r1.ok, r1.err);
+      const lastBuy = sql(`select max(id) from trades where instrument_id = ${club} and buyer_id = '${pl.id}' and seller_id <> buyer_id`);
+      check('pump: the buy traded', !!lastBuy, r1.ok ? `no trade: ${r1.out}` : r1.err);
+      if (lastBuy) mmAnswer(club, +lastBuy);
+      const [buyFrom, center] = rows(`select (detail->>'buy_from')::numeric, (detail->>'center')::numeric from mm.log where club_id = ${club} and action = 'requote' order by id desc limit 1`)[0].map(Number);
+      check('pump: the bot\'s buys stay at the 30-minute average, not at the pumped last price', buyFrom < center, `buys from ${buyFrom}, last ${center}`);
+      const got = +sql(`select coalesce((select qty from holdings where account_id = '${pl.id}' and instrument_id = ${club}), 0)`) - own0;
+      const r2 = asPlayer(pl, `select public.place_order(${club}, 'sell', 'market', ${got}, null)`); check('pump: the player sells everything back', r2.ok, r2.err);
+      const c1 = +sql(`select available from wallets where account_id = '${pl.id}'`);
+      check('pump and sell back does not pay', c1 <= c0, `player ${c1 - c0 > 0 ? '+' : ''}${(c1 - c0) / 100} coins`);
+      count(`pump test (player ${(c1 - c0) / 100 > 0 ? '+' : ''}${Math.round((c1 - c0) / 100)} coins)`);
+      invariants(total);
+    }
     // switched off: the bot leaves the book and nothing waits
     sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
     check('switched off: no bot orders left', sql(`select count(*) from orders where account_id = mm.account() and status in ('open','partial')`) === '0');
