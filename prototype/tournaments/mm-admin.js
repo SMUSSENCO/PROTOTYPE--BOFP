@@ -119,7 +119,7 @@
         : `${gone.length ? `<span class="ord del"><b>Снято:</b>${gone.map(chip).join('')}</span>` : '<span class="ord"><b>Снято:</b> ничего</span>'}`
           + `${added.length ? `<span class="ord"><b>Выставлено:</b>${added.map(chip).join('')}</span>` : '<span class="ord"><b>Выставлено:</b> ничего нового</span>'}`
           + (same ? `<span class="ord"><b>Без изменений:</b> ${same} заявок</span>` : '');
-      const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · центр ${fmt(d.center ?? d.p_mid, 1)} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} ${orders}`
+      const what = l.action === 'requote' ? `${why}<br>опорная ${fmt(d.p_ref)} · последняя сделка ${fmt(d.center ?? d.p_mid, 1)}${d.avg30 != null ? ` · средняя за 30 мин ${fmt(d.avg30)} · продаёт от ${fmt(d.sell_from)}, покупает от ${fmt(d.buy_from)}` : ''} · перекос q ${fmt(+d.q, 3)} · запас ${fmt(d.inventory)} из ${fmt(d.target)} ${orders}`
         : l.action === 'later' ? `<span class="ord"><b>Выставлено по таймеру:</b>${(d.placed || []).map(([side, p, n, k]) => chip([side, p, n]).replace('</i>', k === 'wall' ? ' · страховка</i>' : '</i>')).join('')}</span>`
         : l.action === 'restock' ? `запас ${fmt(d.had)} из нормы ${fmt(d.norm)} (меньше половины) → купил ${fmt(d.bought)} из ${fmt(d.wanted)} акц. не дороже ${fmt(d.max_price)}${d.bought < d.wanted ? '; остальное не продавали по такой цене' : ''}`
         : l.action === 'uefa' ? `обновлено мест: ${fmt(d.clubs)} (данные UEFA от ${esc(String(d.updated || '').slice(0, 10))})`
