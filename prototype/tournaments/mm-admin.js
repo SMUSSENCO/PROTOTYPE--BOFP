@@ -92,7 +92,14 @@
           ${row('= опорная по формуле', fmt(x.p_ref), `${fmt(+(D.config.base_coins || 10000))} × ${fmt(+x.k_uefa, 3)} × ${fmt(+x.k_league, 3)} × ${fmt(+x.k_pos, 3)} × ${fmt(+x.k_ec, 3)} × ${fmt(+x.k_ch, 3)}; старт сезона ${fmt(x.p_season)}`)}
           ${row('Рабочая опорная (по ней работает бот)', fmt(x.p_work), Math.abs((+x.p_work || 0) - (+x.p_ref || 0)) < 1 ? 'совпадает с формулой' : `идёт к формуле ${fmt(x.p_ref)} не быстрее 10% в день: сейчас ${fmt(x.p_work)} (${fmt((x.p_work / x.p_ref - 1) * 100, 1)}% от формулы)`)}
         </div>
-        <p class="ch">Коридор ±${fmt(cor * 100)}% от рабочей опорной: ${fmt(work * (1 - cor))} – ${fmt(work * (1 + cor))}. Внутри игроки торгуют свободно.</p>
+        ${(() => {
+          // the corridor around the working price with the last result; opened by N % to the side of the score
+          const res = +x.res_adj || 0, band = +x.band || 0, side = +x.band_side || 0, base = work * (1 + res);
+          const up = side > 0 ? band : 0, dn = side < 0 ? band : 0, live = (D.live_now || []).find(l => l.club_id === x.id && l.status === 'live');
+          return `<p class="ch">Коридор от ${fmt(base * (1 - cor - dn))} (−${fmt((cor + dn) * 100)}%) до ${fmt(base * (1 + cor + up))} (+${fmt((cor + up) * 100)}%) вокруг ${fmt(base)}. Внутри игроки торгуют свободно.</p>`
+            + (live ? `<p class="ch mb-live">Идёт матч: ${live.gf}:${live.ga}${live.opp ? ` — ${esc(live.opp)}` : ''}. Бот цену не двигает${band ? `, граница ${side > 0 ? 'вверх' : 'вниз'} раздвинута на ${fmt(band * 100)}%` : ''}.</p>`
+              : x.res_text ? `<p class="ch">Последний матч ${esc(x.res_text)}: опорная ${res > 0 ? '+' : res < 0 ? '−' : '±'}${fmt(Math.abs(res) * 100)}%${band ? `, граница ${side > 0 ? 'вверх' : 'вниз'} +${fmt(band * 100)}%` : ''} — до следующего матча.</p>` : '');
+        })()}
         <div class="inv"><span>Запас бота: <b class="num">${fmt(x.q_now)}</b> акц., норма ${fmt(x.q_target)} (2%), максимум ${fmt(Math.floor(x.s_total * 0.03))} (3%)</span>
           <i class="qbar"><i class="${qv < 0 ? 'neg' : 'pos'}" style="width:${qw}%;${qv < 0 ? 'right:50%' : 'left:50%'}"></i></i><small>${inv}</small></div></div>`;
     }).join('');

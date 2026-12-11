@@ -135,8 +135,8 @@ class Flashscore {
 
 function liveRows(m, status) {
   return [
-    { team: m.home, gf: m.hs, ga: m.as, status },
-    { team: m.away, gf: m.as, ga: m.hs, status },
+    { team: m.home, gf: m.hs, ga: m.as, status, opp: m.away },   // the opponent: its place sets how much a result opens the corridor
+    { team: m.away, gf: m.as, ga: m.hs, status, opp: m.home },
   ];
 }
 const describe = (m) => `${m.home} ${m.hs ?? '-'}:${m.as ?? '-'} ${m.away} (${m.comp}, ${msk(m.kickoff)} MSK, AB=${m.ab} AC=${m.ac})`;

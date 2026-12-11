@@ -241,6 +241,31 @@ function main() {
       count(`pump test (player ${(c1 - c0) / 100 > 0 ? '+' : ''}${Math.round((c1 - c0) / 100)} coins)`);
       invariants(total);
     }
+    // a match: during it the bot does not move the price, the corridor opens to the side of the score; at the final whistle
+    // the result (+2 % / −2 %) and the opened edge stay until the next match
+    {
+      const club = 1, st = () => rows(`select center, coalesce(p_work, p_ref) * (1 + live), live, band, band_side from mm.state where club_id = ${club}`)[0].map(Number);
+      const walls = () => rows(`select max(price), min(price) from orders where account_id = mm.account() and instrument_id = ${club} and status in ('open','partial')`)[0].map(Number);
+      const tick2 = () => { sql('update mm.config set recomputed_at = null'); sql(`delete from mm.queue where club_id = ${club}`); sql(`insert into mm.queue (club_id, reason) values (${club}, 'machine')`); mmTick(); };
+      tick2(); const [c0, p0] = st();
+      sql(`insert into mm.live (club_id, goals_for, goals_against, status, opp) values (${club}, 2, 0, 'live', 'Brighton') on conflict (club_id) do update set goals_for = 2, goals_against = 0, status = 'live', opp = 'Brighton', updated_at = now()`);
+      tick2(); let [c1, p1, live1, band1, side1] = st(); let [hi1] = walls();
+      check('match 2:0 over the 4th: N = 2 % × 2 × 1.5 = 6 %, upwards', Math.abs(band1 - 0.06) < 1e-9 && side1 === 1, `${band1} ${side1}`);
+      check('during the match the bot does not move the price', Math.abs(c1 - c0) < 1 && live1 === 0, `${c0} → ${c1}`);
+      check('during the match the top wall stands at +36 %', Math.abs(hi1 - Math.ceil(p1 * 1.36)) <= 1, `${hi1} vs ${p1 * 1.36}`);
+      sql(`update mm.live set status = 'finished', updated_at = now() where club_id = ${club}`); tick2();
+      const [c2, p2, live2, band2] = st(); const [hi2] = walls();
+      check('final whistle, win: the bot moves its price +2 % and the reference +2 %', Math.abs(c2 - c1 * 1.02) <= 1 && live2 === 0.02, `${c1} → ${c2}`);
+      check('after the match the opened edge stays (+36 %)', band2 === 0.06 && Math.abs(hi2 - Math.ceil(p2 * 1.36)) <= 1, `${hi2}`);
+      sql(`update mm.live set status = 'live', goals_for = 0, goals_against = 1, opp = 'Crystal Palace', updated_at = now() where club_id = ${club}`); tick2();
+      const [, , , band3, side3] = st();
+      check('next match 0:1 to the 20th: N = 2 % × 1 × 1.5 = 3 %, downwards', Math.abs(band3 - 0.03) < 1e-9 && side3 === -1, `${band3} ${side3}`);
+      sql(`update mm.live set status = 'finished', updated_at = now() + interval '1 second' where club_id = ${club}`); tick2();
+      const [c4, , live4] = st();
+      check('final whistle, loss: −2 % until the next match', live4 === -0.02 && Math.abs(c4 - c2 * 0.98 / 1.02) <= 1, `${c2} → ${c4}`);
+      sql(`delete from mm.live where club_id = ${club}`);
+      invariants(total);
+    }
     // switched off: the bot leaves the book and nothing waits
     sql(`update mm.config set enabled = false`); sql(`select mm.process('machine')`);
     check('switched off: no bot orders left', sql(`select count(*) from orders where account_id = mm.account() and status in ('open','partial')`) === '0');
