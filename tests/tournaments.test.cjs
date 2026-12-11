@@ -625,6 +625,47 @@ async function check(name, fn) {
       assert.equal(await page.locator('#stocks').isVisible(), false);
     });
 
+    await check(`[${tag}] alliance rating: from «Все турниры», compass of 8 conferences + «Все», 3 months from the chosen one, team details, no «Т»`, async () => {
+      await page.locator('#catalogBtn').click(); await page.waitForTimeout(400);
+      await page.locator('#drawer [data-rank]', { hasText: 'Рейтинг альянсов' }).click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#ar').isVisible(), true, 'the screen opens');
+      assert.match(await page.locator('#ar .ar-cbtn').innerText(), /Западная конференция/);
+      assert.equal(await page.locator('#ar .ar-t.al tbody tr').count(), 4, 'four alliances of the conference');
+      // the compass: 8 sides + «Все» in the middle
+      await page.locator('#ar [data-arrose]').click();
+      assert.equal(await page.locator('#arRose [data-arconf]').count(), 9);
+      assert.equal(await page.locator('#arRose .ar-grid button').nth(4).getAttribute('data-arconf'), 'all', '«Все» in the centre');
+      await page.locator('#arRose [data-arconf="all"]').click();
+      assert.match(await page.locator('#ar .ar-cbtn').innerText(), /Все конференции/);
+      assert.equal(await page.locator('#ar .ar-t.al tbody tr').count(), 32, 'all 32 alliances');
+      // rating: always the chosen month and the two before it
+      await page.locator('#ar [data-artab="rating"]').click();
+      const heads = async () => (await page.locator('#ar .ar-t.rt thead th').allInnerTexts()).map(x => x.trim());
+      assert.deepEqual((await heads()).slice(2), ['О', "Dec'26", "Nov'26", "Oct'26"]);
+      await page.locator('#ar [data-armenu]').click(); await page.locator('#ar [data-armonth="Nov\'26"]').click();
+      assert.deepEqual((await heads()).slice(2), ['О', "Nov'26", "Oct'26", "Sep'26"], 'Nov chosen → Nov, Oct, Sep');
+      // an alliance of a conference: its teams with the three months
+      await page.locator('#ar [data-arrose]').click(); await page.locator('#arRose [data-arconf="e"]').click();
+      assert.equal(await page.locator('#ar .ar-chip').count(), 5, '«Все» + 4 alliances');
+      await page.locator('#ar .ar-chip').nth(1).click();
+      assert.ok(await page.locator('#ar .ar-t.rt tbody tr').count() >= 7);
+      // a swipe goes round the compass: Восточная → Юго-восточная
+      await page.evaluate(() => { const el = document.querySelector('#ar .ar-conf'), r = el.getBoundingClientRect(), t = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: r.top + 10 });
+        el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(300)] })); el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [t(150)] })); });
+      assert.match(await page.locator('#ar .ar-cbtn').innerText(), /Юго-восточная/);
+      // teams: no «Т» column
+      await page.locator('#ar [data-artab="teams"]').click();
+      const th = (await page.locator('#ar .ar-t.tm').first().locator('th').allInnerTexts()).map(x => x.trim());
+      assert.deepEqual(th, ['#', 'Название', 'М', 'О', 'В', 'Н', 'П']);
+      // a team → «Детализация очков» with the three months
+      await page.locator('#ar .ar-t.tm tbody tr').first().click();
+      assert.match(await page.locator('#ar .ar-ttl').innerText(), /Детализация очков/);
+      assert.equal(await page.locator('#ar .ar-mc').count(), 3);
+      assert.match(await page.locator('#ar .ar-th .tot').innerText(), /PTS = [\d,]+ матчи \+ [\d,]+ бонус/);
+      await page.locator('#ar [data-arback]').click(); await page.locator('#ar [data-arback]').click();
+      assert.equal(await page.locator('#ar').isVisible(), false, 'back closes the screen');
+    });
+
     await check(`[${tag}] touch targets ≥ 44px`, async () => {
       for (const sel of ['#catalogBtn', '#searchBtn', '#profileBtn', '.day', '.t-rail', '.t-icon', '.tab', '.section-h']) {
         const b = await box(sel);
