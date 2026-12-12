@@ -34,6 +34,7 @@
   const periodName = p => SEASONS[p] ? SEASONS[p].n : mName(p);
   const monthsOf = p => SEASONS[p] ? SEASONS[p].months : [p];
   const dayLong = d => new Date(d + 'T12:00:00Z').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'short', timeZone: 'UTC' });
+  const dm = d => `${d.slice(8, 10)}.${d.slice(5, 7)}`; // calendars: «27.08», short enough for one line
   const dayShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString('ru-RU', { day: '2-digit', month: 'short', timeZone: 'UTC' }).replace('.', '');
 
   /* ---------- BIG 5 structure ---------- */
@@ -256,15 +257,18 @@
   const STAGES_ACL = [['qual', 'Квалификация', '2024-08-13', '2024-08-21'], ['group', 'Групповой этап', '2024-08-22', '2024-09-10'], ['po', 'Плей-офф', '2024-09-11', '2024-10-22']];
   const curStage = () => (STAGES_ACL.find(s => TODAY <= s[3]) || STAGES_ACL[2])[0];
   function pairCard(m, opts = {}) {
-    const L = aclLeague(), st = resOf(m), me = mineTeam();
+    const L = aclLeague(), st = resOf(m), me = mineTeam(), mine = m.home === me || m.away === me;
     const row = k => {
-      const n = [m.home, m.away][k], lost = m.win != null && m.win !== k, won = m.win === k;
+      const n = [m.home, m.away][k], lost = m.win != null && m.win !== k;
       const tags = `${L.auction.has(n) ? `<span class="tg-auc" title="Место куплено на аукционе">${I.gavel}</span>` : ''}${opts.qual && lost ? `<span class="tg-ael" title="Переходит в групповой этап Alliance Europa League"><img src="${AEL_LOGO}" alt="">${ICO.down}</span>` : ''}`;
-      return `<div class="pr-r ${won ? 'win' : ''} ${lost ? 'lose' : ''} ${n === me ? 'me' : ''} ${isPh(n) ? 'ph' : ''}">${tcrest(n)}<span class="nm"><b>${esc(n)}</b>${opts.qual && L.info[n] ? `<small>${esc(L.info[n])}</small>` : ''}</span>${tags}<span class="sc num">${st.score ? st.score[k] : '—'}</span></div>`;
+      return `<div class="m-team ${lost ? 'lose' : ''} ${isPh(n) ? 'ph' : ''}">${tcrest(n)}<span class="nm">${esc(n)}</span>${tags}</div>`;
     };
-    // left field: date and kick-off before the start, the minute while live, the date once played
-    const side = st.s === 'live' ? `<b class="lv">${esc(st.min)}</b><small>Live</small>` : st.s === 'done' ? `<b>${dayShort(m.date)}</b><small>Завершён</small>${m.pens ? `<small>пен. ${m.pens.join(':')}</small>` : ''}` : `<b>${dayShort(m.date)}</b><small>${m.kickoff}</small>`;
-    return `<div class="pr ${st.s}"><div class="pr-t num">${side}</div><div class="pr-rs">${row(0)}${row(1)}</div></div>`;
+    // left field as in the calendar: the minute while live, else the date (and the kick-off before the start)
+    const time = st.s === 'live' ? `<span class="m-time live num"><i></i>${esc(st.min)}</span>`
+      : `<span class="m-time dated num"><b>${dm(m.date)}</b>${st.s === 'done' ? (m.pens ? 'пен.' : '') : esc(m.kickoff)}</span>`;
+    const sc = st.score, lostK = k => m.win != null && m.win !== k;
+    const score = sc ? `<div class="m-sc num ${st.s}"><span class="${lostK(0) ? 'lose' : ''}">${sc[0]}</span><span class="${lostK(1) ? 'lose' : ''}">${sc[1]}</span>${m.pens ? `<span class="pen">${m.pens.join(':')}</span>` : ''}</div>` : '';
+    return `<div class="m pr ${st.s} ${mine ? 'me' : ''}">${mine ? '<span class="ring" aria-hidden="true"></span>' : ''}${time}<div class="m-teams">${row(0)}${row(1)}</div>${score}</div>`;
   }
   function stagePane() {
     const L = aclLeague(), stg = S.stg || curStage(), cur = curStage();
@@ -317,8 +321,8 @@
   function matchHTML(m, me, dated) {
     const st = resOf(m), mine = m.home === me || m.away === me, sc = st.score;
     const time = st.s === 'live' ? `<span class="m-time live num"><i></i>${esc(st.min)}</span>`
-      : st.s === 'done' ? `<span class="m-time dated num"><b>${dated ? dayShort(m.date) : ''}</b>${m.pens ? 'пен.' : ''}</span>`
-      : dated ? `<span class="m-time dated num"><b>${dayShort(m.date)}</b>${esc(m.kickoff || '')}</span>` : `<span class="m-time num">${esc(m.kickoff || '')}</span>`;
+      : st.s === 'done' ? `<span class="m-time dated num"><b>${dated ? dm(m.date) : ''}</b>${m.pens ? 'пен.' : ''}</span>`
+      : dated ? `<span class="m-time dated num"><b>${dm(m.date)}</b>${esc(m.kickoff || '')}</span>` : `<span class="m-time num">${esc(m.kickoff || '')}</span>`;
     const lost = k => st.s === 'done' && sc && (sc[k] < sc[1 - k] || (sc[k] === sc[1 - k] && m.win != null && m.win !== k));
     const team = (n, k) => `<div class="m-team ${lost(k) ? 'lose' : ''}">${tcrest(n)}<span class="nm">${esc(n)}</span></div>`;
     const score = sc ? `<div class="m-sc num ${st.s}"><span class="${lost(0) ? 'lose' : ''}">${sc[0]}</span><span class="${lost(1) ? 'lose' : ''}">${sc[1]}</span>${m.pens ? `<span class="pen">${m.pens.join(':')}</span>` : ''}</div>` : '';
@@ -331,7 +335,7 @@
     return blocks.map(([k, n, ms]) => {
       const key = `acl|${k}`, open = key in S.rd ? S.rd[key] : k === cur, d0 = ms[0].date, d1 = ms[ms.length - 1].date;
       const s = d1 < TODAY ? 'done' : d0 <= TODAY ? 'today' : 'next', tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Идёт' : '';
-      return `<section class="rd ${open ? 'open' : ''} ${s}" ${k === cur ? 'data-cur' : ''}><button class="rd-h" data-rd="${key}" aria-expanded="${open}"><span class="nm one"><b>${n}</b><small>· ${d0 === d1 ? dayLong(d0) : `${dayShort(d0)} — ${dayShort(d1)}`}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
+      return `<section class="rd ${open ? 'open' : ''} ${s}" ${k === cur ? 'data-cur' : ''}><button class="rd-h" data-rd="${key}" aria-expanded="${open}"><span class="nm one"><b>${n}</b><small>· ${d0 === d1 ? dm(d0) : `${dm(d0)} — ${dm(d1)}`}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
         ${open ? `<div class="rd-b">${ms.map(m => matchHTML(m, me, true)).join('')}</div>` : ''}</section>`;
     }).join('');
   }
@@ -350,7 +354,7 @@
       const ms = S.cal === 'mine' ? r.matches.filter(m => m === mineM) : r.matches;
       const tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Сегодня' : r.note ? esc(r.note) : '';
       const head = r.stage && (i === 0 || rounds[i - 1].stage !== r.stage) ? `<h3 class="tn-h stg-h">${esc(r.stage)}</h3>` : '';
-      return head + `<section class="rd ${open ? 'open' : ''} ${s}" ${i === (cur < 0 ? rounds.length - 1 : cur) ? 'data-cur' : ''}><button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}"><span class="nm one"><b>${esc(r.n)}</b><small>· ${dayLong(r.date)}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
+      return head + `<section class="rd ${open ? 'open' : ''} ${s}" ${i === (cur < 0 ? rounds.length - 1 : cur) ? 'data-cur' : ''}><button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}"><span class="nm one"><b>${esc(r.n)}</b><small>· ${dm(r.date)}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
         ${open ? `<div class="rd-b">${ms.length ? ms.map(m => matchHTML(m, me)).join('') : `<p class="tn-empty sm">${esc(r.note || 'Матчи появятся позже')}</p>`}</div>` : ''}</section>`;
     }).join('');
     return chipsHTML + (body || '<p class="tn-empty">Матчей нет</p>');

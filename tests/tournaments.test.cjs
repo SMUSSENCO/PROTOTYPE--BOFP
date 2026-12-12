@@ -276,7 +276,7 @@ async function check(name, fn) {
       const d = await box('#drawer');
       assert.ok(d.x >= -1 && d.x < 2, `drawer x=${d.x}`);
       const txt = await page.locator('#drawer').innerText();
-      assert.match(txt, /Рейтинг альянсов[\s\S]*Рейтинг игроков \/ отбор в сборные альянсов[\s\S]*BofP Series/i);
+      assert.match(txt, /Рейтинг альянсов[\s\S]*Рейтинг игроков[\s\S]*BofP Series/i);
       assert.match(txt, /Сборные Альянсов[\s\S]*BofP Еврокубки[\s\S]*Альянс Еврокубки[\s\S]*УЕФА Еврокубки/);
       assert.match(txt, /Фан Клубы\s[\s\S]*Конфедерации — сборные/i);
       const body = page.locator('#drawer .dr-body');
@@ -541,6 +541,8 @@ async function check(name, fn) {
       assert.deepEqual(await page.locator('.tn-chips.stg button').allInnerTexts(), ['Квалификация', 'Групповой этап', 'Плей-офф']);
       assert.equal(await page.locator('.prs .pr').count(), 4, '4 qualification pairs');
       assert.equal(await page.locator('.tn-pane .tn-cap').count(), 0, 'no rules under the stages');
+      const ph = await page.locator('.prs .pr').evaluateAll(xs => xs.map(x => x.getBoundingClientRect().height));
+      assert.ok(ph.every(h => h < 80), 'bracket pairs are the size of calendar matches: ' + ph.join(','));
       assert.equal(await page.locator('.prs .tg-auc').count(), 4, '4 places bought at the auction');
       assert.ok(await page.locator('.prs .tg-ael').count() >= 2, 'losers of finished pairs go to the Alliance EL');
       await page.locator('[data-stg="group"]').click();
@@ -553,6 +555,7 @@ async function check(name, fn) {
       assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /жеребь|день 1/i, 'no draw, no day labels');
       assert.equal(await page.locator('.tn-pane [data-cal]').count(), 0, 'no filters in this calendar');
       assert.deepEqual(await page.locator('.rd-h .nm b').allInnerTexts(), ['Квалификация', 'Групповой этап', '1/4 финала', '1/2 финала', 'Финал']);
+      for (const t of await page.locator('.rd-h .nm small').allInnerTexts()) assert.match(t, /^· \d\d\.\d\d( — \d\d\.\d\d)?$/, 'dates as 27.08: ' + t);
       await page.locator('[data-ttab="sum"]').click();
       assert.match(await page.locator('.tn-pane').innerText(), /Действующий чемпион · Июль 2024[\s\S]*Наибольшее число титулов[\s\S]*Все чемпионы · 12[\s\S]*Наибольшие зарплаты/);
       assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /за 6 сезонов|ЗП\/матч/);
@@ -677,6 +680,33 @@ async function check(name, fn) {
       await page.mouse.click(5, 5); await page.waitForTimeout(200);
       await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('#stocks').isVisible(), false);
+    });
+
+    await check(`[${tag}] player rating and tennis rating: from «Все турниры»; detail by a swipe, the coefficient, two filter rows`, async () => {
+      await page.locator('#catalogBtn').click(); await page.waitForTimeout(400);
+      await page.locator('#drawer [data-rank]', { hasText: 'Рейтинг игроков' }).click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#pr').isVisible(), true, 'the player rating opens');
+      assert.match(await page.locator('#pr .ar-ttl').innerText(), /Рейтинг игроков/);
+      assert.match(await page.locator('#pr .ar-cbtn').innerText(), /Восточная конференция/, 'your alliance first');
+      assert.equal(await page.locator('#pr .pr-t thead .grp').count(), 1, 'folded: the name and the totals');
+      assert.equal(await page.locator('#pr tbody tr.in').count(), 11, 'the top 11 make the squad');
+      assert.match(await page.locator('#pr .pr-pin').innerText(), /Вы/, 'your row is pinned');
+      await page.evaluate(() => PR.setDet(true)); await page.waitForTimeout(150);
+      assert.equal(await page.locator('#pr .pr-t thead .grp').count(), 10, 'the detail: every tournament');
+      assert.equal(await page.locator('#pr .pr-who .tx').first().isVisible(), false, 'the names fold away in the detail');
+      await page.evaluate(() => PR.setDet(false));
+      await page.locator('#pr [data-prcoef]').click();
+      assert.match(await page.locator('#pr tbody td.k').first().innerText(), /^\d+\.\d\d$/, 'weighted goals with decimals');
+      await page.locator('#pr [data-prcol="Red"]').click();
+      assert.equal(await page.locator('#pr [data-prcol="Red"]').getAttribute('aria-checked'), 'true');
+      await page.locator('#pr [data-prback]').click();
+      await page.evaluate(() => TR.open()); await page.waitForTimeout(200);
+      assert.deepEqual(await page.locator('#trn .tr-tour button').allInnerTexts(), ['ATP', 'WTA', 'Микст']);
+      assert.deepEqual(await page.locator('#trn .tr-kind button').allInnerTexts(), ['Одиночный', 'Парный', 'Гонка', 'Гонка пар']);
+      await page.locator('#trn [data-trtour="mix"]').click();
+      assert.deepEqual(await page.locator('#trn .tr-kind button').allInnerTexts(), ['Рейтинг', 'Гонка'], 'the second row follows the first');
+      assert.match(await page.locator('#trn .tr-r.me').innerText(), /493/);
+      await page.locator('#trn [data-trback]').click();
     });
 
     await check(`[${tag}] alliance rating: from «Все турниры», compass of 8 conferences + «Все», 3 months from the chosen one, team details, no «Т»`, async () => {

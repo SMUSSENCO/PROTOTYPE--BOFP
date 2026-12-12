@@ -830,7 +830,7 @@ function tennisTree(c) {
     ] },
   ];
 }
-const RATINGS = { foot: ['Рейтинг альянсов', 'Рейтинг игроков / отбор в сборные альянсов'], tennis: ['Теннисный рейтинг'] };
+const RATINGS = { foot: ['Рейтинг альянсов', 'Рейтинг игроков'], tennis: ['Теннисный рейтинг'] };
 function treeHTML(items, key, depth, trail = []) {
   return items.map((it, i) => {
     const node = typeof it === 'string' ? { t: it } : it, k = `${key}.${i}`, has = !!(node.kids && node.kids.length);
@@ -1021,7 +1021,8 @@ function bind() {
     const dn = e.target.closest('[data-dnode]');
     if (dn) { toggleIn(dn, dn.dataset.dnode, false); return; }
     const rk = e.target.closest('[data-rank]');
-    if (rk) { const nm = rk.querySelector('.nm').textContent; if (nm === 'Рейтинг альянсов' && window.AR) { setDrawer(false); AR.open(); } else toast(`Откроется «${nm}»`); return; }
+    if (rk) { const nm = rk.querySelector('.nm').textContent; const scr = { 'Рейтинг альянсов': window.AR, 'Рейтинг игроков': window.PR, 'Теннисный рейтинг': window.TR }[nm];
+      if (scr) { setDrawer(false); scr.open(); } else toast(`Откроется «${nm}»`); return; }
     const leaf = e.target.closest('[data-leaf]');
     if (leaf) { if (window.TN && TN.openPath(leaf.dataset.path.split(' · '))) setDrawer(false); else toast(`Откроется экран турнира «${leaf.querySelector('.nm').textContent}»`); }
   });

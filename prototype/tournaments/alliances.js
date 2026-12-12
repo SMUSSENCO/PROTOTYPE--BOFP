@@ -247,6 +247,6 @@
       if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) stepConf(dx < 0 ? 1 : -1);
     }, { passive: true });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.hidden) { if (S.rose) { S.rose = false; keep(render); } else if (S.team) { S.team = null; render(); } else close(); } });
-    window.AR = { open, close, S, stepConf, data: ALL };
+    window.AR = { open, close, S, stepConf, data: ALL, CONF, GRID, MONTHS, COLORS, emblem, confName };
   }, 50);
 })();
