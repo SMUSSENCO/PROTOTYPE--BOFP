@@ -2,9 +2,29 @@
 
 ## Matches
 - A match is always shown as two lines: the home team on the first line, the away team on the second, scores on the right.
-- This applies everywhere: the tournaments screen, the tournament calendar, brackets, and any screen built later.
+- This applies everywhere: the tournaments screen, the tournament calendar, brackets, ratings, point details, and any screen built later.
 - Never put the two teams on one line ("Home 1 : 2 Away").
+- Inside a round, finished matches come first, then live, then upcoming. Your own match is never lifted to the top.
+- Calendar dates are short: «27.08», never «27 августа».
+
+## Tables
+- Every league table has one structure: И, О, Мячи, then В, Н, П (and xG, Форма where shown).
+- The position and the team logo are always fixed (sticky) and close together.
+- When a table is swiped sideways, the names fold away and only the position, the logo (or coloured alliance letters) and the numbers stay.
+- Long column names are shortened; the auction column uses our gavel icon.
+
+## You (the player's own account)
+- Your avatar and your coin balance are in the top-right corner of every screen, including detail screens.
+- Your data is your real account: the same avatar and numbers everywhere. You appear only where you really belong (your alliance, your club).
+- When your row is pinned outside the table, a tap on it scrolls the list to your place.
+
+## Navigation
+- A tap on any tab-bar button goes to the start screen of that tab: every screen opened on top of it closes and the list goes to the top.
+- In «Все турниры» the ratings stay on top while the list scrolls; group headers stick under them.
 
 ## Tournament screen
-- Rules are not written under stages or above lists. They live only in the «Правила и рейтинг» tab and in the rules sheet that opens from the timeline.
-- The stage card under the timeline is hidden until a dot is tapped.
+- Rules are not written under stages or above lists. They live only in the «Правила и рейтинг» tab.
+- The stage card under the timeline is hidden until a dot is tapped; a tap anywhere outside the timeline folds it.
+- «Правила турнира» on the stage card switches to the «Правила и рейтинг» tab at that stage (no modal).
+- Individual tournaments (fan clubs, national teams, UEFA cups): tabs are Таблица, Календарь, Рейтинг и аукцион, … ; inside, «Рейтинг» on the left and «Аукцион» on the right, with a yellow dot where something concerns you.
+- European cups: qualification rounds 1–4, then the league (main) stage with its tours, then 1/16, 1/8, 1/4, 1/2, final. Never write «пары сформируются автоматически».

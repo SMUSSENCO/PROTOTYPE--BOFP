@@ -108,7 +108,7 @@
 
   function head(title, sub, menuBtn = true) {
     return `<div class="ar-bar"><button class="ib" data-arback aria-label="Назад">${BACK}</button>
-      <button class="ar-ttl" ${menuBtn ? 'data-armenu' : 'disabled'}><b>${title}${menuBtn ? CHEV(S.menu) : ''}</b><small>${sub}</small></button><span></span></div>`;
+      <button class="ar-ttl" ${menuBtn ? 'data-armenu' : 'disabled'}><b>${title}${menuBtn ? CHEV(S.menu) : ''}</b><small>${sub}</small></button>${meBar()}</div>`;
   }
   function monthMenu() {
     return `<div class="ar-menu" role="listbox" aria-label="Месяц">${MONTHS.map(m => `<button role="option" data-armonth="${m}" aria-selected="${m === S.month}">${m}${m === S.month ? CHECK : ''}</button>`).join('')}</div>`;
@@ -127,13 +127,13 @@
       <td>${a.month[S.month].played}/${a.teams.length}</td><td>${a.auction}</td>${a.reps.map(r => `<td>${r ?? '-'}</td>`).join('')}</tr>`).join('');
     return `<p class="ar-hint">‹‹ Проведите влево для детализации</p><div class="ar-hs"><table class="ar-t al">
       <thead><tr class="grp"><th class="st" colspan="3"></th><th colspan="3">Детали рейтинга</th><th colspan="2"></th><th colspan="4">Представители, ${NEXT}</th></tr>
-      <tr><th class="st n">#</th><th class="st nm">Название</th><th class="st ro">РО</th>${m3.map(m => `<th>${m}</th>`).join('')}<th>Команд всего</th><th>Аукцион</th>${TOURS.map(([t]) => `<th>${t}</th>`).join('')}</tr></thead>
+      <tr><th class="st n">#</th><th class="st nm">Название</th><th class="st ro">РО</th>${m3.map(m => `<th>${m}</th>`).join('')}<th title="Команд всего: играющих / всего">Ком.</th><th class="ic" title="Аукцион: прошли через аукцион">${I.gavel}</th>${TOURS.map(([t]) => `<th>${t}</th>`).join('')}</tr></thead>
       <tbody>${rows}</tbody></table></div>${legend()}`;
   }
   function legend() {
     const m3 = months3();
     return `<div class="ar-legend"><b>Как это работает</b><p>РО — рейтинговые очки: сумма рейтинга альянса за ${m3.join(', ')}</p>${m3.map(m => `<p>${m} — рейтинговые очки за ${m}</p>`).join('')}
-      <p>Команд всего — количество играющих участников / общее количество</p><p>Аукцион — участники, прошедшие через аукцион</p>${TOURS.map(([k, n]) => `<p>${k} — ${n}</p>`).join('')}
+      <p>Ком. — количество играющих участников / общее количество</p><p><span class="ar-gv">${I.gavel}</span> — участники, прошедшие через аукцион</p>${TOURS.map(([k, n]) => `<p>${k} — ${n}</p>`).join('')}
       <p>Рейтинг альянса за месяц = (сумма очков команд / количество команд) + очки Сборной альянса</p></div>`;
   }
   // Рейтинг: chips of the alliances, every team with the chosen month and the two before it
@@ -239,6 +239,14 @@
       if (d.arexp) { S.expand[d.arexp] = !S.expand[d.arexp]; return keep(render); }
     };
     el.addEventListener('click', onClick); rz.addEventListener('click', onClick);
+    // swiped sideways, the names fold away: the coloured letters (or the avatar) and the numbers stay
+    el.addEventListener('scroll', e => {
+      const hs = e.target; if (!hs.classList || !hs.classList.contains('ar-hs')) return;
+      const on = hs.scrollLeft > 4; if (hs.classList.contains('sc') === on) return;
+      hs.classList.toggle('sc', on);
+      const nm = hs.querySelector('thead .st.nm'), ro = hs.querySelectorAll('.st.ro');
+      const n = hs.querySelector('thead .st.n'); if (nm && n && ro.length) { const left = n.offsetWidth + nm.offsetWidth; ro.forEach(c => { c.style.left = left + 'px'; }); }
+    }, true);
     // swipe left / right on the screen goes round the compass (not inside the wide alliances table)
     let x0 = null, y0 = 0;
     el.addEventListener('touchstart', e => { const t = e.touches[0]; x0 = (S.team || S.menu || S.rose || e.target.closest('.ar-hs, .ar-chips')) ? null : t.clientX; y0 = t.clientY; }, { passive: true });

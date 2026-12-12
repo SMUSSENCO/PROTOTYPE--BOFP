@@ -31,17 +31,17 @@
       pts = Math.max(40, Math.round(pts * (i < 2 ? 0.7 : 0.93 - rnd() * 0.04)));
       return row;
     });
-    const me = { name: '', team: 'TOMSK', t: 2, pts: 25, dot: DOTS[2], img: null, me: true, rank: 493 };
+    const me = { name: 'Вы', team: ME.team, t: 2, pts: 25, dot: DOTS[2], img: ME_IMG, me: true, rank: 493 };   // your own account, the same everywhere
     CACHE.set(key, { out, me }); return { out, me };
   }
 
   const S = { tour: 'atp', kind: 'single' };
   const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>';
   const av = p => `<span class="tr-avw">${p.img ? `<img class="pr-av" src="${esc(p.img)}" alt="" loading="lazy">` : `<span class="pr-av ini" style="--h:${hashS(p.name || 'me') % 360}">${p.me ? 'Я' : esc(p.name.slice(0, 2))}</span>`}<i style="background:${p.dot}"></i></span>`;
-  const row = (p, i) => `<div class="tr-r ${p.me ? 'me' : ''}"><span class="tr-p num">${p.me ? p.rank : i + 1}</span>${av(p)}<span class="tx"><b>${p.me ? 'Вы' : esc(p.name)}</b><small>${esc(p.team)}</small></span><span class="tr-t num">${p.t}</span><span class="tr-o num">${p.pts}</span></div>`;
+  const row = (p, i) => `<div class="tr-r ${p.me ? 'me' : ''}" ${p.me ? 'data-trme role="button" tabindex="0" aria-label="Показать меня в рейтинге"' : ''}><span class="tr-p num">${p.me ? p.rank : i + 1}</span>${av(p)}<span class="tx"><b>${p.me ? 'Вы' : esc(p.name)}</b><small>${esc(p.team)}</small></span><span class="tr-t num">${p.t}</span><span class="tr-o num">${p.pts}</span></div>`;
   function render() {
     const el = q('#trn'), { out, me } = list(S.tour, S.kind);
-    el.innerHTML = `<div class="ar-bar"><button class="ib" data-trback aria-label="Назад">${BACK}</button><span class="ar-ttl"><b>Теннисный рейтинг</b></span><span></span></div>
+    el.innerHTML = `<div class="ar-bar"><button class="ib" data-trback aria-label="Назад">${BACK}</button><span class="ar-ttl"><b>Теннисный рейтинг</b></span>${meBar()}</div>
       <div class="ar-scroll">
         <div class="tr-f"><div class="seg tr-tour" role="tablist" aria-label="Тур">${TOURS.map(([k, l]) => `<button role="tab" data-trtour="${k}" aria-selected="${S.tour === k}">${l}</button>`).join('')}</div>
           <div class="ar-chips tr-kind" role="tablist">${KINDS[S.tour].map(([k, l]) => `<button class="ar-chip ${S.kind === k ? 'on' : ''}" data-trkind="${k}" aria-selected="${S.kind === k}">${l}</button>`).join('')}</div></div>
@@ -58,6 +58,7 @@
     const el = document.createElement('section'); el.className = 'ar'; el.id = 'trn'; el.hidden = true; el.setAttribute('aria-label', 'Теннисный рейтинг');
     document.body.appendChild(el);
     el.addEventListener('click', e => {
+      if (e.target.closest('[data-trme]')) { const sc = q('#trn .ar-scroll'); sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' }); return; }   // you: down to your place
       const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
       if (d.trback != null) return close();
       if (d.trtour) { S.tour = d.trtour; S.kind = KINDS[S.tour][0][0]; return render(); }

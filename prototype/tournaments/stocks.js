@@ -723,7 +723,8 @@
     q('#tabbar').addEventListener('click', e => {
       const b = e.target.closest('[data-tab]');
       if (!b) return;
-      if (b.dataset.tab === 'wallet') show(true);
+      // the portfolio tab always starts at its first screen
+      if (b.dataset.tab === 'wallet') { S.tab = 'portfolio'; closeCard(); closeOrder(); closeTrade(); closePlayer(); closeModal(); show(true); const sc = q('#sxScroll'); if (sc) sc.scrollTop = 0; }
       else if (b.dataset.tab === 'cups') show(false);
     });
     const root = q('#stocks');

@@ -145,7 +145,7 @@
 
   /* ---------- state ---------- */
   const S = { kind: null, code: null, color: 'Green', side: 'West', liga: 2, period: CUR, tab: 'table', cal: 'all', rd: {}, pf: 'all', pteam: null, psort: { k: 'ga', d: -1 },
-    more: new Set(), aucSub: 'auction', aucRound: 0, sheet: null };
+    more: new Set(), aucSub: 'rating', aucRound: 0, sheet: null };
   const isB5 = () => S.kind === 'big5';
   const aggregated = () => isB5() && (S.side === 'all' || S.color === 'all');
   const b5Sel = () => {
@@ -158,6 +158,7 @@
       const liga = aggregated() ? 1 : S.liga;
       return b5Sel().flatMap(({ side, color }) => monthsOf(period).map(m => b5League(color, side, liga, m)));
     }
+    if (isCup()) return [cupLeague(S.code)];
     return [S.kind === 'bofp' ? bofpLeague(S.code) : realLeague(S.code)];
   }
   const mineTeam = () => isB5() ? (aggregated() ? MINE5().mine.team : (leagues()[0] || {}).mine) : leagues()[0].mine;
@@ -204,7 +205,12 @@
       <div class="tn-id"><span class="tn-logo ${d.logo ? '' : 'svg'}">${logo}</span><div class="tx"><h1>${esc(d.name)}</h1>${sub}</div></div>
       ${sel}${tl}</header>`;
   }
-  const TABS = () => [['table', S.code === 'acl' ? 'Сетка' : 'Таблица'], ['cal', 'Календарь'], ['players', 'Игроки'], ['auction', desc().auctionName], ['sum', 'Сводка'], ['rules', 'Правила и рейтинг']];
+  // individual tournaments (fan clubs, national teams, UEFA cups): rating and auction come right after the calendar (owner 2026-12-12)
+  const TABS = () => {
+    const t = [['table', S.code === 'acl' || isCup() ? 'Сетка' : 'Таблица'], ['cal', 'Календарь'], ['players', 'Игроки'], ['auction', desc().auctionName], ['sum', 'Сводка'], ['rules', 'Правила и рейтинг']];
+    if (!isB5() && S.kind === 'real') t.splice(2, 0, t.splice(3, 1)[0]);
+    return t;
+  };
 
   /* ---------- Alliance Champions League: qualification → group stage → play-off, no draw ---------- */
   // the qualification auction sells 4 places; the same generator gives every monthly edition
@@ -252,7 +258,70 @@
     ];
     return { teams: [...direct, ...auc.win.map(w => w.team), ...seeded], rounds, mine: ME.alliance, qual, group, gRounds, qf, sf, fin, ph, auction, info };
   });
-  const isPh = n => S.code === 'acl' && aclLeague().ph.has(n);
+  /* ---------- European cups (UEFA and BofP): qualification rounds 1–4, the league stage, 1/16 … final (owner 2026-12-12) ---------- */
+  const CUPS = ['ucl', 'uel', 'uecl', 'bcl', 'bel', 'becl'];
+  const isCup = () => !isB5() && CUPS.includes(S.code);
+  const cupStages = code => (BOFP.find(x => x.code === code) || {}).stages || metaFor(code).stages;
+  const cupLeague = code => memo(`cup|${code}`, () => {
+    const st = cupStages(code), bofp = !!BOFP.find(x => x.code === code), ph = new Set(), P = n => (ph.add(n), n);
+    const qualSt = st.filter(x => /^Квалификация, \d/.test(x.n)), mainSt = st.find(x => /Общий этап|Основной этап/.test(x.n));
+    const poSt = st.filter(x => /^1\/16|^1\/8|^1\/4|^1\/2|^Финал/.test(x.n));
+    const realNames = [...new Set(Object.values(REAL.days).flat().filter(m => ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'tur', 'por', 'ned', 'bel'].includes(m.comp)).flatMap(m => [m.home, m.away]))];
+    const mine = bofp ? ((BOFP.find(x => x.code === code).mine || {}).team || null) : realLeague(code).mine;
+    const pool = bofp ? BOFP_TEAMS.map(x => x.name) : realNames;
+    const used = new Set();
+    const take = (n, seed, forced) => { const out = pick(pool.filter(t => !used.has(t) && t !== forced), seed, n - (forced ? 1 : 0), null); if (forced) out.splice(hash(seed) % (out.length + 1), 0, forced); out.forEach(t => used.add(t)); return out; };
+    const mk = (id, home, away, date, kickoff, round) => ({ id, comp: code, round, home, away, date, kickoff, bofp });
+    const leg = (a, b, i) => { const r = rng(`${code}${a}${b}`); return ['19:45', '22:00'][Math.floor(r() * 2) + (i & 0)]; };
+    // a two-match pair: the aggregate decides, a level aggregate goes to penalties
+    const decide = p => {
+      if (p.legs.some(m => resOf(m).s !== 'done')) return null;
+      const [s1, s2] = p.legs.map(m => resOf(m).score), a = s1[0] + s2[1], b = s1[1] + s2[0];
+      if (a !== b) return a > b ? 0 : 1;
+      p.pens = hash(p.legs[1].id + 'pen') % 2 ? [4, 3] : [3, 5]; return p.pens[0] > p.pens[1] ? 1 : 0;
+    };
+    // qualification: rounds 1–3 generated; round 4 is the real data for the UEFA Champions League
+    const realQ4 = code === 'ucl' ? (() => {
+      const l1 = [], l2 = [];
+      for (const [d, ms] of Object.entries(REAL.days)) for (const m of ms) if (m.comp === 'ucl' && /[12]-й матч/.test(m.round || '')) (/2-й/.test(m.round) ? l2 : l1).push({ ...m, date: m.date || d });
+      return l1.map((m, i) => { const r2 = l2.find(x => x.home === m.away && x.away === m.home) || mk(`ucl-q4b-${i}`, m.away, m.home, addDays(m.date, 7), m.kickoff, ''); return [m, r2]; });
+    })() : null;
+    const qual = qualSt.map((q, qi) => {
+      const n = qi + 1, label = `Квалификация, ${n}-й раунд`;
+      if (realQ4 && n === 4) { realQ4.flat().forEach(m => { used.add(m.home); used.add(m.away); m.round = label; }); return { n, label, st: q, pairs: realQ4.map(([a, b], i) => ({ i, a: a.home, b: a.away, legs: [a, b] })) }; }
+      const cnt = n === 4 ? 8 : 6, forced = n === 4 && bofp ? mine : null, teams = take(cnt * 2, `${code}q${n}`, forced);
+      const pairs = Array.from({ length: cnt }, (_, i) => {
+        const a = teams[2 * i], b = teams[2 * i + 1], d1 = addDays(q.f, i % 2), d2 = addDays(q.f, 7 + (i % 2));
+        let d1x = d1; if (forced && (a === forced || b === forced)) d1x = addDays(q.f, 1);
+        return { i, a, b, legs: [mk(`${code}-q${n}-${i}a`, a, b, d1x, leg(a, b, 0), label), mk(`${code}-q${n}-${i}b`, b, a, addDays(d1x, 7), leg(b, a, 1), label)] };
+      });
+      return { n, label, st: q, pairs };
+    });
+    qual.forEach(r => r.pairs.forEach(p => { p.win = decide(p); }));
+    // the league stage: winners of round 4 join the seeded clubs; 8 tours (no draw shown before it)
+    const q4 = qual[qual.length - 1];
+    const seeded = take(36 - q4.pairs.length, `${code}main`, null);
+    const winners = q4.pairs.map((p, i) => p.win == null ? P(`Победитель пары ${i + 1}`) : [p.a, p.b][p.win]);
+    const league = [...seeded, ...winners];
+    const tours = mainSt ? Array.from({ length: 8 }, (_, k) => ({ n: `Тур ${k + 1}`, date: addDays(mainSt.f, Math.round(k * ((at(mainSt.t) - at(mainSt.f)) / 864e5) / 7)) })) : [];
+    // play-off: places and winners as placeholders until they are known
+    const place = i => P(`${i} место`), w = (r, i) => P(`Победитель ${r} №${i}`);
+    const po = poSt.map(x => {
+      const r = x.n.split(' ')[0];
+      let pairs = [];
+      if (r === '1/16') pairs = Array.from({ length: 8 }, (_, i) => [place(9 + i), place(24 - i)]);
+      else if (r === '1/8') pairs = Array.from({ length: 8 }, (_, i) => [place(i + 1), w('1/16', 8 - i)]);
+      else if (r === '1/4') pairs = Array.from({ length: 4 }, (_, i) => [w('1/8', 2 * i + 1), w('1/8', 2 * i + 2)]);
+      else if (r === '1/2') pairs = Array.from({ length: 2 }, (_, i) => [w('1/4', 2 * i + 1), w('1/4', 2 * i + 2)]);
+      else pairs = [[w('1/2', 1), w('1/2', 2)]];
+      const fin = r === 'Финал';
+      return { r, label: fin ? 'Финал' : `${r} финала`, st: x, pairs: pairs.map(([a, b], i) => ({ i, a, b, legs: fin ? [mk(`${code}-f`, a, b, x.f, '22:00', 'Финал')] : [mk(`${code}-${r}-${i}a`, a, b, x.f, '22:00', x.n), mk(`${code}-${r}-${i}b`, b, a, addDays(x.f, 7), '22:00', x.n)] })) };
+    });
+    const realTeams = [...new Set([...qual.flatMap(r => r.pairs.flatMap(p => [p.a, p.b])), ...seeded])];
+    const rounds = qual.map(r => ({ n: r.label, date: r.st.f, matches: r.pairs.flatMap(p => p.legs) }));
+    return { teams: realTeams, rounds, mine, qual, league, tours, po, ph, mainName: mainSt ? mainSt.n : 'Общий этап', mainSt };
+  });
+  const isPh = n => (S.code === 'acl' && aclLeague().ph.has(n)) || (isCup() && cupLeague(S.code).ph.has(n));
   const tcrest = n => isPh(n) ? `<span class="crest ph" aria-hidden="true">?</span>` : crest(n);
   const STAGES_ACL = [['qual', 'Квалификация', '2024-08-13', '2024-08-21'], ['group', 'Групповой этап', '2024-08-22', '2024-09-10'], ['po', 'Плей-офф', '2024-09-11', '2024-10-22']];
   const curStage = () => (STAGES_ACL.find(s => TODAY <= s[3]) || STAGES_ACL[2])[0];
@@ -280,11 +349,52 @@
     const subChips = `<div class="seg tn-sub sub${subs.length}" role="tablist">${subs.map(([k, l]) => `<button role="tab" data-stgsub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>`;
     if (stg === 'group') {
       const rows = standings([{ teams: L.group, rounds: L.gRounds }]), me = mineTeam();
-      return chips + `<div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>Мячи</th><th>О</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
-        ${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''} ${isPh(r.n) ? 'ph' : ''}"><td class="s p">${i + 1}</td><td class="s n"><span class="tm">${tcrest(r.n)}<b>${esc(r.n)}</b></span></td><td>${r.mp}</td><td>${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`).join('')}</tbody></table></div>`;
+      return chips + `<div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>О</th><th>Мячи</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''} ${isPh(r.n) ? 'ph' : ''}"><td class="s p">${i + 1}</td><td class="s n"><span class="tm">${tcrest(r.n)}<b>${esc(r.n)}</b></span></td><td>${r.mp}</td><td class="pts">${r.pts}</td><td>${r.gf}-${r.ga}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`).join('')}</tbody></table></div>`;
     }
     const list = { qf: L.qf, sf: L.sf, f: L.fin }[sub];
     return chips + subChips + `<div class="prs">${list.map(m => pairCard(m)).join('')}</div>`;
+  }
+  // a two-match pair: two lines, the first match's score and the second's side by side
+  function legsCard(p) {
+    const me = mineTeam(), mine = p.a === me || p.b === me, sts = p.legs.map(resOf), live = sts.findIndex(x => x.s === 'live');
+    const time = live >= 0 ? `<span class="m-time live num"><i></i>${esc(sts[live].min)}</span>`
+      : `<span class="m-time dated num"><b>${dm(p.legs[0].date)}</b>${p.legs[1] ? dm(p.legs[1].date) : esc(p.legs[0].kickoff)}</span>`;
+    const lost = k => p.win != null && p.win !== k;
+    const row = k => { const n = [p.a, p.b][k]; return `<div class="m-team ${lost(k) ? 'lose' : ''} ${isPh(n) ? 'ph' : ''}">${tcrest(n)}<span class="nm">${esc(n)}</span></div>`; };
+    const col = (m, x, li) => x.score ? `<div class="m-sc num ${x.s}"><span>${x.score[li ? 1 : 0]}</span><span>${x.score[li ? 0 : 1]}</span></div>` : '';
+    return `<div class="m pr ${mine ? 'me' : ''} ${live >= 0 ? 'live' : ''}">${mine ? '<span class="ring" aria-hidden="true"></span>' : ''}${time}<div class="m-teams">${row(0)}${row(1)}</div>
+      <div class="m-scs">${p.legs.map((m, li) => col(m, sts[li], li)).join('')}${p.pens ? `<span class="pen num">пен. ${p.pens.join(':')}</span>` : ''}</div></div>`;
+  }
+  const cupStage = L => { const q4 = L.qual[L.qual.length - 1]; return TODAY <= q4.st.t ? 'qual' : L.mainSt && TODAY <= L.mainSt.t ? 'main' : 'po'; };
+  function cupPane() {
+    const L = cupLeague(S.code), cur = cupStage(L), stg = S.stg || cur;
+    const chips = `<div class="tn-chips stg">${[['qual', 'Квалификация'], ['main', L.mainName], ['po', 'Плей-офф']].map(([k, l]) => `<button class="chip2" data-stg="${k}" aria-selected="${stg === k}">${l}${k === cur ? '<i class="now" aria-label="идёт сейчас"></i>' : ''}</button>`).join('')}</div>`;
+    if (stg === 'main') {
+      const rows = standings([{ teams: L.league, rounds: [] }]), me = mineTeam();
+      return chips + `<div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>О</th><th>Мячи</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
+        ${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''} ${isPh(r.n) ? 'ph' : ''}"><td class="s p">${i + 1}</td><td class="s n"><span class="tm">${tcrest(r.n)}<b>${esc(r.n)}</b></span></td><td>${r.mp}</td><td class="pts">${r.pts}</td><td>${r.gf}-${r.ga}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    const subs = stg === 'qual' ? L.qual.map(r => [String(r.n), `${r.n}-й раунд`, r]) : L.po.map(r => [r.r, r.r, r]);
+    const curSub = stg === 'qual' ? String((L.qual.find(r => TODAY <= r.st.t) || L.qual[L.qual.length - 1]).n) : subs[0][0];
+    const sub = subs.some(x => x[0] === S.stgSub) ? S.stgSub : curSub, R = subs.find(x => x[0] === sub)[2];
+    const subChips = `<div class="tn-chips sub">${subs.map(([k, l]) => `<button class="chip2 sm" data-stgsub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>`;
+    return chips + subChips + `<div class="prs">${R.pairs.map(legsCard).join('')}</div>`;
+  }
+  // the cup calendar: a block per qualification round (both matches), the league-stage tours, then each play-off round
+  function cupCalPane() {
+    const L = cupLeague(S.code), me = mineTeam();
+    const blocks = [...L.qual.map(r => ({ k: `q${r.n}`, n: `${r.n}-й квал. раунд`, f: r.st.f, t: r.st.t, ms: r.pairs.flatMap(p => p.legs) })),
+      ...L.tours.map((t, i) => ({ k: `t${i}`, n: `${L.mainName} · ${t.n}`, f: t.date, t: t.date, ms: [] })),
+      ...L.po.map(r => ({ k: r.r, n: r.label, f: r.st.f, t: r.st.t, ms: r.pairs.flatMap(p => p.legs) }))];
+    const curK = (blocks.find(b => TODAY <= b.t) || blocks[blocks.length - 1]).k;
+    return blocks.map(b => {
+      const key = `${S.code}|${b.k}`, can = b.ms.length > 0, open = can && (key in S.rd ? S.rd[key] : b.k === curK);
+      const s = b.t < TODAY ? 'done' : b.f <= TODAY ? 'today' : 'next', tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Идёт' : '';
+      const head = `<span class="nm one"><b>${esc(b.n)}</b><small>· ${b.f === b.t ? dm(b.f) : `${dm(b.f)} — ${dm(b.t)}`}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}`;
+      return `<section class="rd ${open ? 'open' : ''} ${s} ${can ? '' : 'flat'}" ${b.k === curK ? 'data-cur' : ''}>${can ? `<button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}">${head}${I.chevron}</button>` : `<div class="rd-h">${head}</div>`}
+        ${open ? `<div class="rd-b">${byState(b.ms).map(m => matchHTML(m, me, true)).join('')}</div>` : ''}</section>`;
+    }).join('');
   }
   function aclAuctionPane() {
     const a = aclAuction(CUR), prev = aclAuction(mAdd(CUR, -1)), days = Math.round((now() - at(a.date, '23:59')) / 864e5);
@@ -302,17 +412,13 @@
   function tablePane() {
     if (aggregated()) return '';
     if (S.code === 'acl') return stagePane();
+    if (isCup()) return cupPane();
     const rows = standings(leagues()), me = mineTeam();
     const played = rows.some(r => r.mp);
-    if (isB5()) return `<p class="tn-swipe">${ICO.swipe}Листайте влево — победы, ничьи, поражения и xG</p>
+    return `<p class="tn-swipe">${ICO.swipe}Листайте влево — победы, ничьи, поражения и xG</p>
       <div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>О</th><th>Мячи</th><th>В</th><th>Н</th><th>П</th><th>xG</th><th class="fm">Форма</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''}"><td class="s p"><span class="pos${played ? zone(i) : ''}">${i + 1}</span></td><td class="s n"><span class="tm">${crest(r.n)}<b>${esc(r.n)}</b></span></td>
         <td>${r.mp}</td><td class="pts">${r.pts}</td><td>${r.gf}-${r.ga}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${fmt(r.xg, 1)}</td>
-        <td class="fm"><span class="form">${r.form.slice(-5).map(f => `<i class="${f}">${{ w: 'В', d: 'Н', l: 'П' }[f]}</i>`).join('')}</span></td></tr>`).join('')}</tbody></table></div>`;
-    return `<p class="tn-swipe">${ICO.swipe}Листайте влево — победы, ничьи, поражения и xG</p>
-      <div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>Мячи</th><th>О</th><th>В</th><th>Н</th><th>П</th><th>xG</th><th>xGA</th><th class="fm">Форма</th></tr></thead>
-      <tbody>${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''}"><td class="s p"><span class="pos${played ? zone(i) : ''}">${i + 1}</span></td><td class="s n"><span class="tm">${crest(r.n)}<b>${esc(r.n)}</b></span></td>
-        <td>${r.mp}</td><td>${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${fmt(r.xg, 1)}</td><td>${fmt(r.xga, 1)}</td>
         <td class="fm"><span class="form">${r.form.slice(-5).map(f => `<i class="${f}">${{ w: 'В', d: 'Н', l: 'П' }[f]}</i>`).join('')}</span></td></tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -328,6 +434,9 @@
     const score = sc ? `<div class="m-sc num ${st.s}"><span class="${lost(0) ? 'lose' : ''}">${sc[0]}</span><span class="${lost(1) ? 'lose' : ''}">${sc[1]}</span>${m.pens ? `<span class="pen">${m.pens.join(':')}</span>` : ''}</div>` : '';
     return `<div class="m ${st.s} ${mine ? 'me' : ''}">${mine ? '<span class="ring" aria-hidden="true"></span>' : ''}${time}<div class="m-teams">${team(m.home, 0)}${team(m.away, 1)}</div>${score}</div>`;
   }
+  // a round's matches: finished first, then live, then upcoming by kick-off; your match is never lifted to the top (owner 2026-12-12)
+  const ORD = { done: 0, live: 1, sched: 2 };
+  const byState = ms => ms.map((m, i) => ({ m, i, s: resOf(m).s })).sort((a, b) => (ORD[a.s] ?? 2) - (ORD[b.s] ?? 2) || (a.m.date + (a.m.kickoff || '')).localeCompare(b.m.date + (b.m.kickoff || '')) || a.i - b.i).map(x => x.m);
   // Alliance CL calendar: a block per stage, every match carries its date
   function aclCalPane() {
     const L = aclLeague(), me = mineTeam(), cur = curStage();
@@ -336,12 +445,13 @@
       const key = `acl|${k}`, open = key in S.rd ? S.rd[key] : k === cur, d0 = ms[0].date, d1 = ms[ms.length - 1].date;
       const s = d1 < TODAY ? 'done' : d0 <= TODAY ? 'today' : 'next', tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Идёт' : '';
       return `<section class="rd ${open ? 'open' : ''} ${s}" ${k === cur ? 'data-cur' : ''}><button class="rd-h" data-rd="${key}" aria-expanded="${open}"><span class="nm one"><b>${n}</b><small>· ${d0 === d1 ? dm(d0) : `${dm(d0)} — ${dm(d1)}`}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
-        ${open ? `<div class="rd-b">${ms.map(m => matchHTML(m, me, true)).join('')}</div>` : ''}</section>`;
+        ${open ? `<div class="rd-b">${byState(ms).map(m => matchHTML(m, me, true)).join('')}</div>` : ''}</section>`;
     }).join('');
   }
   function calPane() {
     if (aggregated()) return '';
     if (S.code === 'acl') return aclCalPane();
+    if (isCup()) return cupCalPane();
     const L = leagues(), me = mineTeam(), multi = L.length > 1;
     let rounds = L.flatMap(l => l.rounds.map(r => ({ ...r, n: multi ? `${mShort(l.rounds[0].month)} · ${r.n}` : r.n })));
     const cur = rounds.findIndex(r => r.date >= TODAY);
@@ -351,7 +461,7 @@
     const body = list.map(({ r, i }) => {
       const key = `${S.code}|${S.period}|${i}`, open = key in S.rd ? S.rd[key] : (S.cal === 'mine' || i === (cur < 0 ? rounds.length - 1 : cur));
       const s = state0(r), mineM = me ? r.matches.find(m => m.home === me || m.away === me) : null;
-      const ms = S.cal === 'mine' ? r.matches.filter(m => m === mineM) : r.matches;
+      const ms = S.cal === 'mine' ? r.matches.filter(m => m === mineM) : byState(r.matches);
       const tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Сегодня' : r.note ? esc(r.note) : '';
       const head = r.stage && (i === 0 || rounds[i - 1].stage !== r.stage) ? `<h3 class="tn-h stg-h">${esc(r.stage)}</h3>` : '';
       return head + `<section class="rd ${open ? 'open' : ''} ${s}" ${i === (cur < 0 ? rounds.length - 1 : cur) ? 'data-cur' : ''}><button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}"><span class="nm one"><b>${esc(r.n)}</b><small>· ${dm(r.date)}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
@@ -461,15 +571,33 @@
     return { win, beaten: bids.filter(b => !win.includes(b)), end: at(addDays(round.date, -1), '21:00') };
   });
   const ago = ms => { const h = Math.round(ms / 36e5); return h < 24 ? `${Math.max(1, h)} ${plural(Math.max(1, h), 'час', 'часа', 'часов')} назад` : `${Math.round(h / 24)} ${plural(Math.round(h / 24), 'день', 'дня', 'дней')} назад`; };
+  // rating on the left, auction on the right; a yellow dot where something concerns you
+  const RT_SQUAD = 11;
+  function fanTable(team, round) {
+    const me = realLeague(S.code).mine, ppl = roster(team + ' фан-клуб').concat(roster(team + ' резерв')).map(p => ({ name: p.name, me: false }));
+    if (me === team) ppl.splice(7, 0, { name: ME_NAME, me: true });
+    const a = squadAuction(team, round), bought = new Set(a.win.map(b => b.who));
+    return ppl.map(p => ({ ...p, pts: p.me ? 227 : 120 + hash(p.name + team + 'rt') % 320 })).sort((x, y) => y.pts - x.pts)
+      .map((p, i) => ({ ...p, i, auc: i >= RT_SQUAD && bought.has(p.name) }));
+  }
   function individualAuction() {
     const L = realLeague(S.code), me = L.mine;
-    const sub = `<div class="seg tn-sub" role="tablist">${[['auction', 'Аукцион'], ['rating', 'Рейтинг']].map(([k, l]) => `<button role="tab" data-asub="${k}" aria-selected="${S.aucSub === k}">${l}</button>`).join('')}</div>`;
-    const near = L.rounds.filter(r => r.matches.length && r.date <= addDays(TODAY, 7)).slice(-4).reverse();
-    if (!near.length) return sub + '<p class="tn-empty">Аукционов пока не было</p>';
-    const round = near[Math.min(S.aucRound, near.length - 1)];
-    if (S.aucSub === 'rating') return sub + fanRating();
+    const near = L.rounds.filter(r => r.matches.length && r.date <= addDays(TODAY, 7)).slice(-6).reverse();
+    const round = near.length ? near[Math.min(S.aucRound, near.length - 1)] : null, team = me || L.teams[0];
+    const a = round ? squadAuction(team, round) : null, dotAuc = !!a && a.beaten.some(b => b.who === ME_NAME), dotRt = false;
+    const sub = `<div class="seg tn-sub" role="tablist">${[['rating', 'Рейтинг', dotRt], ['auction', 'Аукцион', dotAuc]].map(([k, l, dot]) => `<button role="tab" data-asub="${k}" aria-selected="${S.aucSub === k}">${l}${dot ? '<i class="ydot" aria-label="есть новости для вас"></i>' : ''}</button>`).join('')}</div>`;
+    if (!round) return sub + '<p class="tn-empty">Туров пока не было</p>';
     const chipsHTML = `<div class="tn-chips">${near.map((r, i) => `<button class="chip2" data-around="${i}" aria-selected="${i === Math.min(S.aucRound, near.length - 1)}">${esc(r.n)}</button>`).join('')}</div>`;
-    const team = me || L.teams[0], a = squadAuction(team, round), done = a.end < now();
+    if (S.aucSub === 'rating') {
+      // the round's match of the club (as everywhere: two lines; a tap opens the match), then the club's rating
+      const m = round.matches.find(x => x.home === team || x.away === team) || round.matches[0], c = REAL.competitions[S.code] || {};
+      const card = `<button class="rt-match" data-tmatch="${esc(m.id || '')}"><span class="rt-mh"><span>${esc(c.name || '')}</span><span class="num">${dm(m.date)}, ${esc(m.kickoff || '')}</span></span>${matchHTML(m, team, false)}</button>`;
+      const rows = fanTable(team, round);
+      const row = p => `<div class="rtg-r ${p.me ? 'me' : ''} ${p.i < RT_SQUAD ? 'in' : ''}" data-rpts="${esc(p.name)}" role="button" tabindex="0" aria-label="Как заработаны очки: ${esc(p.name)}">
+        <span class="p num">${p.auc ? `<span class="tg-auc" title="Место куплено на аукционе">${I.gavel}</span>` : p.i + 1}</span><span class="who" data-rprof><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b></span><span class="pt num">${p.pts}</span></div>`;
+      return sub + chipsHTML + card + `<div class="rtg-h"><span>#</span><span>Игрок</span><span>Очки</span></div><div class="rtg">${rows.map(row).join('')}</div>`;
+    }
+    const done = a.end < now();
     const all = L.teams.map(t => ({ t, b: squadAuction(t, round).win[0] })).sort((x, y) => y.b.amount - x.b.amount)[0];
     const row = (b, ok) => `<div class="bid ${ok ? 'win' : ''} ${b.who === ME_NAME ? 'me' : ''}"><span class="dt num">${b.time}</span><span class="who"><span class="av" style="--h:${hash(b.who) % 360}">${esc(b.who.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(b.who)}</b></span><span class="am num">${fmtK(b.amount)}${COIN}</span>${ok ? `<span class="ok">${ICO.check}</span>` : '<span class="ok"></span>'}</div>`;
     return sub + chipsHTML + `<h3 class="tn-h">Аукцион <small>${done ? `завершён ${ago(now() - a.end)}` : `идёт · до конца ${fmtLeft(a.end - now())}`}</small></h3>
@@ -478,6 +606,28 @@
       <h3 class="tn-h">Перебитые ставки <i class="cnt">${a.beaten.length}</i></h3><div class="au-list">${a.beaten.map(b => row(b, false)).join('')}</div>
       <h3 class="tn-h">Самая крупная ставка турнира</h3>
       <div class="au-rec"><span class="who">${crest(all.t)}<span><b>${esc(all.b.who)}</b><small>${esc(all.t)} · ${esc(round.n)}</small></span></span><span class="big num">${fmtK(all.b.amount)}</span>${COIN}</div>`;
+  }
+  // how a player earned the points: by day, every match and coupon with its points
+  function pointsScreen(name) {
+    const L = realLeague(S.code), team = L.mine || L.teams[0], me = name === ME_NAME, total = me ? 227 : 120 + hash(name + team + 'rt') % 320;
+    const pool = Object.entries(REAL.days).flatMap(([d, ms]) => ms.map(m => ({ ...m, date: m.date || d }))).filter(m => m.date <= TODAY);
+    const days = Array.from({ length: 5 }, (_, k) => addDays(TODAY, -k));
+    const pl = n => `${n} ${plural(n, 'очко', 'очка', 'очков')}`;
+    const r = rng('pts' + name + S.code);
+    const blocks = days.map(d => {
+      const items = [];
+      if (r() < 0.5) items.push({ kind: 'coupon', t: `${d} 15:42`, n: 200 + Math.floor(r() * 30), lvl: 1 + Math.floor(r() * 3), p: Math.floor(r() * 3) });
+      const ms = pool.filter(m => m.date === d); for (let i = 0; i < Math.min(4, ms.length); i++) items.push({ kind: 'match', m: ms[(hash(name + d) + i) % ms.length], c: null, p: r() < 0.25 ? 1 + Math.floor(r() * 3) : 0 });
+      return { d, items, sum: items.reduce((x, y) => x + y.p, 0) };
+    }).filter(b => b.items.length);
+    const dayLongN = d => new Date(d + 'T12:00:00Z').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+    const item = x => x.kind === 'coupon'
+      ? `<div class="pts-c"><div class="pts-ch"><span>Лесенка прогнозов</span><span class="num">${dm(x.t.slice(0, 10))}, ${x.t.slice(11)}</span></div><div class="pts-cb"><span class="tx"><b>Купон №${x.n}</b><small>Уровень ${x.lvl}</small></span><span class="pts-p num"><b>${x.p}</b><small>${plural(x.p, 'очко', 'очка', 'очков')}</small></span></div></div>`
+      : `<button class="pts-c" data-tmatch="${esc(x.m.id || '')}"><div class="pts-ch"><span>${esc(x.c || (REAL.competitions[x.m.comp] || {}).name || '')}</span><span class="num">${dm(x.m.date)}, ${esc(x.m.kickoff || '')}</span></div><div class="pts-cb">${matchHTML(x.m, null, false)}<span class="pts-p num"><b>${x.p}</b><small>${plural(x.p, 'очко', 'очка', 'очков')}</small></span></div></button>`;
+    q('#tnPts').innerHTML = `<div class="tn-bar"><button class="ib" data-ptsback aria-label="Назад">${ICO.back}</button><span class="ttl pts-t"><b>${esc(me ? 'Вы' : name)}</b><small>${esc(desc().name)}</small></span>${meBar()}</div>
+      <div class="pts-sc"><div class="pts-all"><span>За всё время</span><b class="num">${pl(total)}</b></div>
+      ${blocks.map(b => `<div class="pts-d"><b>${dayLongN(b.d)}</b><span>${pl(b.sum)}</span></div>${b.items.map(item).join('')}`).join('')}</div>`;
+    q('#tnPts').hidden = false;
   }
   function fanRating() {
     const L = realLeague(S.code), me = L.mine, team = me || L.teams[0], ppl = roster(team + ' фан-клуб').concat(roster(team + ' резерв')).map(p => ({ ...p, me: false, pts: 0 }));
@@ -510,6 +660,14 @@
   function rulesPane() {
     const real = !isB5() && S.kind === 'real';
     return `<h3 class="tn-h first">Правила</h3>${rulesHTML(-1)}<h3 class="tn-h">Рейтинг</h3>${real ? fanRating() : allianceTop()}`;
+  }
+  function toRules(i) {
+    delete state.stage['tn-' + desc().id];
+    S.tab = 'rules'; render(true);
+    const sc = q('#tnScroll'), el = q(`#tn .ru-st[data-ru="${i}"]`), tb = q('.tn-tabs');
+    if (sc && el && tb) sc.scrollTop = sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - tb.offsetHeight - 10;
+    if (el) { el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 1600); }
+    SNAP.last = sc ? sc.scrollTop : 0;
   }
   function rulesSheet(i) {
     sheet(`<h3 class="sh-t">Правила · ${esc(desc().name)}</h3><div class="sh-sc">${rulesHTML(i)}</div>`, true);
@@ -656,10 +814,10 @@
   function show(on) {
     q('#tn').hidden = !on;
     document.documentElement.classList.toggle('on-tn', on);
-    if (!on) closeSheet();
+    if (!on) { closeSheet(); q('#tnPts').hidden = true; }
   }
   function open(o) {
-    Object.assign(S, { tab: o.tab || 'table', stg: null, stgSub: null, cal: 'all', pf: 'all', pteam: null, aucSub: 'auction', aucRound: 0, period: CUR, rd: {} });
+    Object.assign(S, { tab: o.tab || 'table', stg: null, stgSub: null, cal: 'all', pf: 'all', pteam: null, aucSub: 'rating', aucRound: 0, period: CUR, rd: {} });
     S.more.clear();
     if (o.kind === 'big5') {
       const b = BIG5.find(x => x.code === o.code) || MINE5(), m = b.mine;
@@ -691,7 +849,13 @@
   function bind() {
     const root = q('#tn');
     root.addEventListener('scroll', onScroll, true);
+    root.addEventListener('scroll', e => { const t = e.target; if (t.classList && t.classList.contains('tb')) t.classList.toggle('sc', t.scrollLeft > 4); }, true);
     root.addEventListener('click', e => {
+      // a player's row (not the name or avatar) opens how the points were earned
+      const rp = e.target.closest('[data-rpts]');
+      if (rp) { if (e.target.closest('[data-rprof]')) return toast('Откроется профиль игрока'); return pointsScreen(rp.dataset.rpts); }
+      const id = 'tn-' + desc().id;
+      if (state.stage[id] != null && !e.target.closest('.tl')) { delete state.stage[id]; render(true); if (!e.target.closest('button')) return; }
       const b = e.target.closest('button'); if (!b) return;
       const d = b.dataset;
       if (d.tback != null) return show(false);
@@ -706,7 +870,7 @@
       if (d.dd === 'month') return monthSheet();
       if (d.dd === 'year') return yearSheet();
       if (d.dd) return dropdown(d.dd);
-      if (d.rules != null) return rulesSheet(+d.rules);
+      if (d.rules != null) return toRules(+d.rules);
       if (d.ropen != null) return window.AR && window.AR.open();
       if (d.stage != null) { const id = 'tn-' + desc().id, k = +d.stage; state.stage[id] = state.stage[id] === k ? undefined : k; return render(true); }
       if (d.go != null) { S.tab = 'auction'; return render(true); }
@@ -722,6 +886,7 @@
       if (d.asub) { S.aucSub = d.asub; return render(true); }
       if (d.around) { S.aucRound = +d.around; return render(true); }
       if (d.bids) return bidsSheet(d.bids);
+      if (d.tmatch != null) return toast('Откроется экран матча');
       if (d.auopen) { S.auOpen = S.auOpen === d.auopen ? null : d.auopen; return render(true); }
     });
     q('#tnSheet').addEventListener('click', e => {
@@ -740,6 +905,10 @@
       closeSheet(); render(true);
     });
     q('#tnScrim').addEventListener('click', closeSheet);
+    q('#tnPts').addEventListener('click', e => {
+      if (e.target.closest('[data-ptsback]')) { q('#tnPts').hidden = true; return; }
+      if (e.target.closest('[data-tmatch]')) toast('Откроется экран матча');
+    });
     // the hero never stops half-way: scrolled down a little, it folds away and the tabs reach the top; up, it opens again
     let dir = 0, touching = false, idle = null;
     const snap = () => {
@@ -755,7 +924,7 @@
       const top = e.target.scrollTop; if (top !== SNAP.last) dir = top > SNAP.last ? 1 : -1; SNAP.last = top;
       clearTimeout(idle); idle = setTimeout(snap, 160);
     }, true);
-    document.addEventListener('keydown', e => { if (e.key !== 'Escape' || q('#tn').hidden) return; if (q('#tnSheet').classList.contains('show')) closeSheet(); else show(false); });
+    document.addEventListener('keydown', e => { if (e.key !== 'Escape' || q('#tn').hidden) return; if (!q('#tnPts').hidden) { q('#tnPts').hidden = true; return; } if (q('#tnSheet').classList.contains('show')) closeSheet(); else show(false); });
     // any footer tab leaves the tournament screen
     q('#tabbar').addEventListener('click', e => { if (e.target.closest('[data-tab]')) show(false); });
     setInterval(() => { if (q('#tn').hidden) return; document.querySelectorAll('#tn [data-left]').forEach(el => { el.textContent = fmtLeft(+el.dataset.left - now()); }); }, 1000);

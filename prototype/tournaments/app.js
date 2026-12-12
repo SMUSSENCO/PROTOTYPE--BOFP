@@ -83,30 +83,37 @@ const ME = { fanClub: 'Галатасарай', alliance: 'Eastern Green', team:
 
 /* ================= timelines: real 2024/25 stage dates ================= */
 const UCL_STAGES = [
-  { n: 'Квалификация', f: '2024-07-09', t: '2024-08-14', ms: ['Три раунда: путь чемпионов и путь лиг'] },
-  { n: 'Плей-офф квалификации', f: '2024-08-20', t: '2024-08-28', ms: ['Победители проходят в общий этап (36 команд)', 'Проигравшие уходят в общий этап Лиги Европы'] },
+  // qualification is four rounds of two matches (owner 2026-12-12)
+  { n: 'Квалификация, 1-й раунд', f: '2024-07-09', t: '2024-07-17', ms: ['Два матча, проигравшие — во 2-й квал. раунд Лиги конференций'] },
+  { n: 'Квалификация, 2-й раунд', f: '2024-07-23', t: '2024-07-31', ms: ['Путь чемпионов и путь лиг'] },
+  { n: 'Квалификация, 3-й раунд', f: '2024-08-06', t: '2024-08-14', ms: ['Проигравшие — в раунд плей-офф Лиги Европы'] },
+  { n: 'Квалификация, 4-й раунд', f: '2024-08-20', t: '2024-08-28', ms: ['Победители проходят в общий этап (36 команд)', 'Проигравшие уходят в общий этап Лиги Европы'] },
   { n: 'Общий этап', f: '2024-09-17', t: '2025-01-29', ms: ['8 матчей против 8 разных соперников', 'Места 1–8 — сразу в 1/8 финала', 'Места 9–24 — стыковые матчи', 'Места 25–36 — выбывают'] },
-  { n: 'Стыковые матчи', f: '2025-02-11', t: '2025-02-19', ms: ['Два матча, победитель — в 1/8'] },
+  { n: '1/16 финала', f: '2025-02-11', t: '2025-02-19', ms: ['Места 9–24 общего этапа, два матча, победитель — в 1/8'] },
   { n: '1/8 финала', f: '2025-03-04', t: '2025-03-12', ms: [] },
   { n: '1/4 финала', f: '2025-04-08', t: '2025-04-16', ms: [] },
   { n: '1/2 финала', f: '2025-04-29', t: '2025-05-07', ms: [] },
   { n: 'Финал · Мюнхен', f: '2025-05-31', t: '2025-05-31', ms: ['Альянц Арена'], final: true },
 ];
 const UEL_STAGES = [
-  { n: 'Квалификация', f: '2024-07-11', t: '2024-08-15', ms: [] },
-  { n: 'Плей-офф квалификации', f: '2024-08-22', t: '2024-08-29', ms: ['Победители — в общий этап', 'Проигравшие — в общий этап Лиги конференций'] },
+  { n: 'Квалификация, 1-й раунд', f: '2024-07-11', t: '2024-07-18', ms: [] },
+  { n: 'Квалификация, 2-й раунд', f: '2024-07-25', t: '2024-08-01', ms: [] },
+  { n: 'Квалификация, 3-й раунд', f: '2024-08-08', t: '2024-08-15', ms: [] },
+  { n: 'Квалификация, 4-й раунд', f: '2024-08-22', t: '2024-08-29', ms: ['Победители — в общий этап', 'Проигравшие — в общий этап Лиги конференций'] },
   { n: 'Общий этап', f: '2024-09-25', t: '2025-01-30', ms: ['8 туров, 36 команд', 'Места 1–8 — в 1/8 финала', 'Места 9–24 — стыковые матчи'] },
-  { n: 'Стыковые матчи', f: '2025-02-13', t: '2025-02-20', ms: [] },
+  { n: '1/16 финала', f: '2025-02-13', t: '2025-02-20', ms: [] },
   { n: '1/8 финала', f: '2025-03-06', t: '2025-03-13', ms: [] },
   { n: '1/4 финала', f: '2025-04-10', t: '2025-04-17', ms: [] },
   { n: '1/2 финала', f: '2025-05-01', t: '2025-05-08', ms: [] },
   { n: 'Финал · Бильбао', f: '2025-05-21', t: '2025-05-21', ms: ['Сан-Мамес'], final: true },
 ];
 const UECL_STAGES = [
-  { n: 'Квалификация', f: '2024-07-11', t: '2024-08-15', ms: [] },
-  { n: 'Плей-офф квалификации', f: '2024-08-22', t: '2024-08-29', ms: ['Победители — в общий этап (36 команд)'] },
+  { n: 'Квалификация, 1-й раунд', f: '2024-07-11', t: '2024-07-18', ms: [] },
+  { n: 'Квалификация, 2-й раунд', f: '2024-07-25', t: '2024-08-01', ms: [] },
+  { n: 'Квалификация, 3-й раунд', f: '2024-08-08', t: '2024-08-15', ms: [] },
+  { n: 'Квалификация, 4-й раунд', f: '2024-08-22', t: '2024-08-29', ms: ['Победители — в общий этап (36 команд)'] },
   { n: 'Общий этап', f: '2024-10-03', t: '2024-12-19', ms: ['6 туров', 'Места 1–8 — в 1/8 финала', 'Места 9–24 — стыковые матчи'] },
-  { n: 'Стыковые матчи', f: '2025-02-13', t: '2025-02-20', ms: [] },
+  { n: '1/16 финала', f: '2025-02-13', t: '2025-02-20', ms: [] },
   { n: '1/8 финала', f: '2025-03-06', t: '2025-03-13', ms: [] },
   { n: '1/4 финала', f: '2025-04-10', t: '2025-04-17', ms: [] },
   { n: '1/2 финала', f: '2025-05-01', t: '2025-05-08', ms: [] },
@@ -139,7 +146,7 @@ const BCL_STAGES = [
   { n: 'Квалификация, 4-й раунд', f: '2024-08-20', t: '2024-08-28', ms: ['16 победителей — в основной этап', 'Проигравшие → основной этап Лиги Европы', 'Ничья — серия пенальти'] },
   { n: 'Аукцион мест', f: '2024-09-10', t: '2024-09-10', ms: ['12 мест основного этапа разыгрываются на аукционе'], auction: true },
   { n: 'Основной этап', f: '2024-09-17', t: '2025-01-29', ms: ['36 команд: 8 из «Плей-офф основной фазы 26/27», 16 из квалификации, 12 с аукциона', '8 туров: победа 3, ничья 1, поражение 0', 'При равенстве очков: разница мячей, затем забитые', 'Места 1–8 — в 1/8, места 9–24 — в 1/16'] },
-  { n: '1/16 плей-офф', f: '2025-02-11', t: '2025-02-19', ms: ['Команды с 9 по 24 место', 'Победитель пары — по забитым мячам, ничья — пенальти'] },
+  { n: '1/16 финала', f: '2025-02-11', t: '2025-02-19', ms: ['Команды с 9 по 24 место', 'Победитель пары — по забитым мячам, ничья — пенальти'] },
   { n: '1/8 финала', f: '2025-03-04', t: '2025-03-12', ms: [] },
   { n: '1/4 финала', f: '2025-04-08', t: '2025-04-16', ms: [] },
   { n: '1/2 финала', f: '2025-04-29', t: '2025-05-07', ms: [] },
@@ -830,7 +837,7 @@ function tennisTree(c) {
     ] },
   ];
 }
-const RATINGS = { foot: ['Рейтинг альянсов', 'Рейтинг игроков'], tennis: ['Теннисный рейтинг'] };
+const RATINGS = { foot: ['Рейтинг альянсов', 'Рейтинг игроков альянсов'], tennis: ['Теннисный рейтинг'] };
 function treeHTML(items, key, depth, trail = []) {
   return items.map((it, i) => {
     const node = typeof it === 'string' ? { t: it } : it, k = `${key}.${i}`, has = !!(node.kids && node.kids.length);
@@ -886,13 +893,15 @@ function renderDrawer() {
       const key = `${sport}g${gi}`, open = !state.drOpen.has('x' + key);
       return `<button class="band" data-band="${key}" aria-expanded="${open}"><span>${esc(g.g)}</span>${I.chevron}</button><div ${open ? '' : 'hidden'}>${treeHTML(g.items, key, 0)}</div>`;
     }).join('')}</div>`;
+  // the ratings stay on top while the list scrolls; a group's header sticks right under them
+  const rk = $('#drawer .dr-rank'); if (rk) $('#drawer .dr-body').style.setProperty('--rk', rk.offsetHeight + 'px');
 }
 function setDrawer(open) {
   $('#drawer').classList.toggle('show', open);
   $('#scrim').classList.toggle('show', open);
   $('#drawer').setAttribute('aria-hidden', !open);
   $('#catalogBtn').setAttribute('aria-expanded', open);
-  if (open) { if (!$('#drawer').firstChild) renderDrawer(); setTimeout(() => $('#drawer [data-close]').focus({ preventScroll: true }), 50); }
+  if (open) { if (!$('#drawer').firstChild) renderDrawer(); const body = $('#drawer .dr-body'); if (body) body.scrollTop = 0; const rk = $('#drawer .dr-rank'); if (rk) body.style.setProperty('--rk', rk.offsetHeight + 'px'); setTimeout(() => $('#drawer [data-close]').focus({ preventScroll: true }), 50); }
 }
 /* expand in place so the list keeps its scroll position */
 function toggleIn(btn, key, openKeyIsCollapse) {
@@ -1021,7 +1030,7 @@ function bind() {
     const dn = e.target.closest('[data-dnode]');
     if (dn) { toggleIn(dn, dn.dataset.dnode, false); return; }
     const rk = e.target.closest('[data-rank]');
-    if (rk) { const nm = rk.querySelector('.nm').textContent; const scr = { 'Рейтинг альянсов': window.AR, 'Рейтинг игроков': window.PR, 'Теннисный рейтинг': window.TR }[nm];
+    if (rk) { const nm = rk.querySelector('.nm').textContent; const scr = { 'Рейтинг альянсов': window.AR, 'Рейтинг игроков альянсов': window.PR, 'Теннисный рейтинг': window.TR }[nm];
       if (scr) { setDrawer(false); scr.open(); } else toast(`Откроется «${nm}»`); return; }
     const leaf = e.target.closest('[data-leaf]');
     if (leaf) { if (window.TN && TN.openPath(leaf.dataset.path.split(' · '))) setDrawer(false); else toast(`Откроется экран турнира «${leaf.querySelector('.nm').textContent}»`); }
@@ -1034,18 +1043,27 @@ function bind() {
     b.classList.remove('play'); void b.offsetWidth; b.classList.add('play');
     clearTimeout(b._anim); b._anim = setTimeout(() => b.classList.remove('play'), 1200);
     if (b.dataset.tab !== 'cups' && b.dataset.tab !== 'wallet') toast(`«${b.getAttribute('aria-label')}» — отдельный экран`);
+    // any tab goes to the start of that tab: every screen opened on top of it closes, the list goes to the top (owner 2026-12-12)
+    [window.AR, window.PR, window.TR].forEach(x => x && x.close && x.close());
+    if (window.MMAdmin && window.MMAdmin.close) window.MMAdmin.close();
+    setDrawer(false);
+    if (b.dataset.tab === 'cups') { const sc = $('#scroll'); if (sc) sc.scrollTo({ top: 0 }); }
   });
   // the wallet is a separate screen, not built yet
   document.addEventListener('click', e => { if (e.target.closest('.balance')) toast('Переход в кошелёк — заглушка'); });
   $('#drawer').addEventListener('input', e => { if (e.target.id === 'drQ') { state.drQ = e.target.value; $('#drHits').innerHTML = searchHTML(state.drQ); } });
   $('#drawer').addEventListener('keydown', e => { if (e.target.id === 'drQ' && e.key === 'Escape') { e.stopPropagation(); state.drQ = null; renderDrawer(); } });
   $('#profileBtn').addEventListener('click', () => toast('Откроется профиль'));
+  document.addEventListener('click', e => { if (e.target.closest('[data-meprof]')) toast('Откроется профиль'); });
   window.addEventListener('resize', () => { movePad(false); updateHint(); });
   setInterval(tick, 1000);
 }
 
 // the player's avatar: always in the header, a rounded square
 const AVATAR = `<img src="${A}teams/t01.webp" alt="">`;
+// your coins and avatar: top right on every screen (owner's rule 2026-12-12)
+const ME_IMG = `${A}teams/t01.webp`;
+const meBar = () => `<span class="me-bar"><span class="balance glass num" aria-label="Баланс: 10 474 725 монет"><span>10,4 М</span><img src="${A}buffs/coin.webp" alt=""></span><button class="icon-btn avatar" data-meprof aria-label="Профиль">${AVATAR}</button></span>`;
 function renderChrome() {
   $('#catalogBtn').innerHTML = I.catalog;
   $('#searchBtn').innerHTML = I.search;
