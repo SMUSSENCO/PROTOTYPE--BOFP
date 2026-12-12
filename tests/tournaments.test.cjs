@@ -455,7 +455,29 @@ async function check(name, fn) {
       await page.locator('.t[data-id="g5"] [data-screen]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('#tn').isVisible(), true, 'the card logo opens the tournament screen');
       assert.match(await page.locator('.tn-crumb').innerText(), /BofP Series[\s\S]*BIG 5/i);
-      assert.deepEqual(await page.locator('.tn-tabs button').allInnerTexts(), ['ТАБЛИЦА', 'КАЛЕНДАРЬ', 'ИГРОКИ', 'АУКЦИОН', 'СВОДКА']);
+      assert.deepEqual(await page.locator('.tn-tabs button').allInnerTexts(), ['ТАБЛИЦА', 'КАЛЕНДАРЬ', 'ИГРОКИ', 'АУКЦИОН', 'СВОДКА', 'ПРАВИЛА И РЕЙТИНГ']);
+      // one line under the name: the month is the period picker; coins sit by the avatar
+      assert.equal(await page.locator('.tn-hero .tn-dd [data-dd="period"]').count(), 0, 'no separate period button');
+      assert.match(await page.locator('.tn-hero .tn-per').innerText(), /Август 2024/);
+      assert.match(await page.locator('.tn-bar .balance').innerText(), /10,4 М/);
+      assert.equal(await page.locator('.tn-bar .balance.tk').count(), 0, 'no tokens outside the auction');
+      assert.equal(await page.locator('.tn-hero .tl-card').count(), 0, 'the stage card is folded until a dot is tapped');
+      await page.locator('.tn-hero .tl-node').nth(1).evaluate(e => e.click()); await page.waitForTimeout(150);
+      assert.equal(await page.locator('.tn-hero .tl-card [data-rules]').count(), 1, 'a dot opens the stage with a way to the rules');
+      await page.locator('.tn-hero [data-rules]').evaluate(e => e.click()); await page.waitForTimeout(400);
+      assert.match(await page.locator('#tnSheet .sh-t').innerText(), /Правила/);
+      assert.equal(await page.locator('#tnSheet .ru-st.hl').count(), 1, 'the tapped stage is marked in the rules');
+      await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+      await page.locator('.tn-hero .tn-per').click(); await page.waitForTimeout(400);
+      assert.equal(await page.locator('#tnSheet .pp-y b').innerText(), '2024');
+      assert.equal(await page.locator('#tnSheet .pp-m button').count(), 12, 'twelve months under the year');
+      assert.equal(await page.locator('#tnSheet .pp-m [aria-selected="true"]').innerText(), 'Авг');
+      await page.locator('#tnSheet [data-py="-1"]').click(); await page.waitForTimeout(100);
+      assert.equal(await page.locator('#tnSheet .pp-y b').innerText(), '2023', 'the year steps back');
+      await page.locator('#tnSheet [data-opt="2023-11"]').click(); await page.waitForTimeout(300);
+      assert.match(await page.locator('.tn-hero .tn-per').innerText(), /Ноябрь 2023/);
+      await page.locator('.tn-hero .tn-per').click(); await page.waitForTimeout(400);
+      await page.locator('#tnSheet [data-py="1"]').click(); await page.locator('#tnSheet [data-opt="2024-08"]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('.tn-side [aria-selected="true"]').innerText(), 'Запад');
       assert.equal(await page.locator('.tn-tb, .tb tbody tr').count(), 20, '20 teams in a league');
       assert.equal(await page.locator('.tb tr.me').count(), 1, 'your team is marked');
@@ -470,7 +492,7 @@ async function check(name, fn) {
       assert.match(await page.locator('.tn-hero h1').innerText(), /Red BIG 5/);
       await page.locator('[data-dd="liga"]').evaluate(e => e.click()); await page.waitForTimeout(400);
       await page.locator('#tnSheet [data-opt="1"]').click(); await page.waitForTimeout(400);
-      assert.match(await page.locator('.tn-hero p').innerText(), /Лига 1/);
+      assert.match(await page.locator('.tn-hero [data-dd="liga"]').innerText(), /Лига 1/);
       await page.locator('[data-tcolor="Green"]').evaluate(e => e.click()); await page.locator('[data-dd="liga"]').evaluate(e => e.click()); await page.waitForTimeout(400);
       await page.locator('#tnSheet [data-opt="2"]').click(); await page.waitForTimeout(400);
       await page.locator('[data-ttab="cal"]').click();
@@ -478,13 +500,18 @@ async function check(name, fn) {
       assert.match(await page.locator('.rd.open .rd-h').innerText(), /Тур 10[\s\S]*Сегодня/);
       await page.locator('.rd-h').first().click();
       assert.ok(await page.locator('.rd.open').count() === 2, 'rounds fold and unfold');
+      // every match is two lines: home above away, the score on the right
+      const two = await page.locator('.rd.open .rd-b .m').evaluateAll(ms => ms.map(m => { const t = m.querySelectorAll('.m-team'); return t.length === 2 && t[0].getBoundingClientRect().bottom <= t[1].getBoundingClientRect().top + 1; }));
+      assert.ok(two.length && two.every(Boolean), 'calendar matches are two lines');
       await page.locator('[data-ttab="players"]').click();
       assert.match(await page.locator('.tb thead').innerText(), /Г\+П[\s\S]*Оценка[\s\S]*Зарплата/);
       await page.locator('[data-pf="mine"]').click();
       assert.equal(await page.locator('.tb tbody tr').count(), 5);
       assert.match(await page.locator('.tb tbody').innerText(), /Юрий Смусенко\s*Вы/);
       await page.locator('[data-ttab="auction"]').click();
-      assert.match(await page.locator('.tn-pane').innerText(), /Аукцион BIG 5[\s\S]*Ближайший аукцион[\s\S]*Прошлый аукцион[\s\S]*Рекорды/);
+      assert.match(await page.locator('.tn-pane').innerText(), /Ближайший аукцион[\s\S]*Прошлый аукцион[\s\S]*Рекорды/);
+      assert.equal(await page.locator('.tn-pane .au-h').count(), 0, 'no duplicate auction header');
+      assert.match(await page.locator('.tn-bar .balance.tk').innerText(), /129/, 'tokens by the coins on the auction');
       await page.locator('.tn-pane [data-bids]').first().click(); await page.waitForTimeout(400);
       assert.match(await page.locator('#tnSheet').innerText(), /Выигравшая ставка[\s\S]*Перебитые ставки/);
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -498,6 +525,7 @@ async function check(name, fn) {
       await page.evaluate(() => TN.open({ kind: 'bofp', code: 'acl' })); await page.waitForTimeout(200);
       assert.deepEqual(await page.locator('.tn-chips.stg button').allInnerTexts(), ['Квалификация', 'Групповой этап', 'Плей-офф']);
       assert.equal(await page.locator('.prs .pr').count(), 4, '4 qualification pairs');
+      assert.equal(await page.locator('.tn-pane .tn-cap').count(), 0, 'no rules under the stages');
       assert.equal(await page.locator('.prs .tg-auc').count(), 4, '4 places bought at the auction');
       assert.ok(await page.locator('.prs .tg-ael').count() >= 2, 'losers of finished pairs go to the Alliance EL');
       await page.locator('[data-stg="group"]').click();
@@ -521,6 +549,17 @@ async function check(name, fn) {
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await page.locator('[data-ttab="auction"]').click();
       assert.match(await page.locator('.tn-pane').innerText(), /завершился[\s\S]*заявок[\s\S]*Победители аукциона прошлого сезона[\s\S]*Статистика[\s\S]*Самая высокая заявка/);
+      assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /Аукцион Alliance Champions League/, 'the duplicate line is gone');
+      await page.locator('[data-ttab="rules"]').click();
+      assert.match(await page.locator('.tn-pane').innerText(), /Правила[\s\S]*Квалификация[\s\S]*Один матч[\s\S]*Рейтинг[\s\S]*Рейтинг альянсов/);
+      assert.equal(await page.locator('.tn-pane .ru-al').count(), 8);
+      // the hero never stops half-way
+      await page.locator('#tnScroll').evaluate(e => e.scrollTo(0, 0)); await page.waitForTimeout(400);
+      await page.locator('#tnScroll').evaluate(e => e.scrollTo(0, 60)); await page.waitForTimeout(900);
+      const hh = await page.locator('.tn-hero').evaluate(e => e.offsetHeight), st0 = await page.locator('#tnScroll').evaluate(e => e.scrollTop);
+      assert.ok(Math.abs(st0 - hh) < 3, `scrolled a little down, the hero folds away: ${st0} vs ${hh}`);
+      await page.locator('#tnScroll').evaluate((e, y) => e.scrollTo(0, y), hh - 60); await page.waitForTimeout(900);
+      assert.equal(await page.locator('#tnScroll').evaluate(e => e.scrollTop), 0, 'scrolled a little up, the hero opens again');
       await page.evaluate(() => TN.open({ kind: 'real', code: 'tur', tab: 'auction' })); await page.waitForTimeout(200);
       assert.match(await page.locator('.tn-tabs').innerText(), /РЕЙТИНГ И АУКЦИОН/);
       assert.match(await page.locator('.tn-pane').innerText(), /Выигравшие ставки[\s\S]*Перебитые ставки[\s\S]*Самая крупная ставка турнира/);

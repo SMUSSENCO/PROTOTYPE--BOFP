@@ -543,7 +543,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .tn{position:fixed;inset:0;z-index:9;max-width:520px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 .tn .cn,.tn-sheet .cn{width:16px;height:16px;object-fit:contain;vertical-align:-3px;margin-left:3px}
 .tn .tkn,.tn-sheet .tkn{width:16px;height:16px;vertical-align:-3px;margin-left:3px}
-.tn-bar{position:relative;z-index:3;flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px 6px;background:var(--top-bg);border-bottom:1px solid transparent;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);transition:border-color .2s}
+.tn-bar{position:relative;z-index:3;flex:none;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top,0px) + 6px) 10px 6px;background:var(--top-bg);border-bottom:1px solid transparent;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);transition:border-color .2s}
 .tn-bar .ib{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--text)}
 .tn-bar .ib svg{width:22px;height:22px}
 .tn-bar .ttl{text-align:center;font-size:16px;font-weight:800;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -587,6 +587,51 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .tn-tabs button[aria-selected="true"]{color:var(--text)}
 .tn-tabs button[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--accent);box-shadow:0 0 8px var(--glow)}
 .tn-pane{padding:12px var(--gutter) 0}
+/* top bar: coins always, tokens on a team auction (owner 2026-12-12) */
+.tn-bal{display:flex;align-items:center;gap:6px}
+.tn-bal .balance{height:34px;font-size:13.5px;padding:0 5px 0 11px;gap:5px}
+.tn-bal .balance img,.tn-bal .balance .tkn{width:22px;height:22px;margin:0;vertical-align:0}
+.tn-bal .balance.tk{color:#A8F0E8}
+/* the month under the name is the period picker */
+.tn-per{display:inline-flex;align-items:center;gap:2px;margin:4px 0 0 -2px;padding:2px 4px 2px 2px;border-radius:8px;font-size:14px;font-weight:700;color:var(--text-2)}
+.tn-per svg{width:18px;height:18px}
+.tn-per:active{background:var(--fill-2)}
+.tn-h.first{margin-top:4px}
+.tl-rules{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin-top:10px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:700;color:var(--text);background:var(--fill-2)}
+.tl-rules svg{width:16px;height:16px;color:var(--text-2)}.tl-rules svg:last-child{margin-left:auto}
+/* rules & rating */
+.ru{display:flex;flex-direction:column;gap:8px}
+.ru-st{padding:12px 14px;border-radius:14px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--line)}
+.ru-st.hl{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.ru-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.ru-h b{font-size:15px}.ru-h small{margin-left:auto;font-size:12px;color:var(--text-3)}
+.ru-h .now{font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--accent);color:var(--accent-ink)}
+.ru-st ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.ru-st li{position:relative;padding-left:14px;font-size:13px;line-height:1.4;color:var(--text-2)}
+.ru-st li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:50%;background:var(--text-3)}
+.ru-al{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-top:1px solid var(--line);font-size:14px}
+.ru-al:first-child{border-top:0}
+.ru-al .p{width:18px;color:var(--text-3);font-weight:700}
+.ru-al .cd{min-width:26px;font-weight:800}
+.ru-al .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.ru-al .pt{font-weight:800}
+/* period picker: the year swipes left/right, months below */
+.pp-y{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 12px;padding:6px;border-radius:14px;background:var(--fill-1);touch-action:pan-y}
+.pp-y b{font-size:18px;font-weight:800}
+.pp-y button{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--text)}
+.pp-y button:last-child svg{transform:scaleX(-1)}
+.pp-y button svg{width:20px;height:20px}
+.pp-y button[disabled]{opacity:.25}
+.pp-m{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.pp-m.one{grid-template-columns:1fr}
+.pp-m button,.pp-s button{position:relative;min-height:46px;border-radius:12px;font-size:14px;font-weight:700;color:var(--text);background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--line)}
+.pp-m button[disabled]{color:var(--text-3);opacity:.45}
+.pp-m button[aria-selected="true"],.pp-s button[aria-selected="true"]{color:var(--accent-ink);background:var(--accent);box-shadow:none}
+.pp-m .now{position:absolute;left:50%;bottom:6px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor}
+.pp-s{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+/* calendar matches: two lines, as on the tournaments screen */
+.rd-b .m{padding-left:4px}
+.rd-b .m.me{margin:4px 0}
 .tn-swipe{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-size:12px;color:var(--text-3)}
 .tn-swipe svg{width:14px;height:14px}
 .tn-empty{margin:30px 0;text-align:center;color:var(--text-3)}

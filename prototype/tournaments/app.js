@@ -543,7 +543,7 @@ function timelineHTML(t, day) {
   let card = '';
   if (picked != null) {
     const s = st[picked], dates = s.f === s.t ? ddmmyy(s.f) : `${ddmmyy(s.f)} — ${ddmmyy(s.t)}`;
-    card = `<div class="tl-card"><div class="n"><span>${esc(s.n)}${picked === cur ? ' · сейчас' : ''}</span>${s.go ? `<button class="tl-go" data-go>Перейти${I.right}</button>` : ''}</div><div class="d num">${dates}</div>${s.ms.length ? `<ul>${s.ms.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
+    card = `<div class="tl-card"><div class="n"><span>${esc(s.n)}${picked === cur ? ' · сейчас' : ''}</span>${s.go ? `<button class="tl-go" data-go>Перейти${I.right}</button>` : ''}</div><div class="d num">${dates}</div>${s.ms.length ? `<ul>${s.ms.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${t.rules ? `<button class="tl-rules" data-rules="${picked}">${I.table}Правила турнира${I.right}</button>` : ''}</div>`;
   }
   return `<div class="tl" style="--w:${here.toFixed(2)}%"><div class="tl-track"><div class="tl-line"></div><div class="tl-fill"></div>${nodes}</div>
     <div class="tl-dates num"><span>${ddmm(st[0].f)}</span>${st[st.length - 1].auction ? `<span class="auc">${I.gavel}${ddmm(st[st.length - 1].f)}</span>` : `<span>${ddmm(st[st.length - 1].t)}</span>`}</div>${card}</div>`;

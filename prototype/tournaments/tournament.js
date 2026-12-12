@@ -181,7 +181,8 @@
     const d = desc(), b5 = isB5(), sum = S.tab === 'sum';
     const logo = d.logo ? `<img src="${esc(d.logo)}" alt="">` : d.flag && FLAGS[d.flag] ? `<span class="fl">${FLAGS[d.flag]}</span>` : (d.logoSvg || I.ball);
     const art = d.bg ? `<img src="${esc(d.bg)}" alt="">` : d.flag && FLAGS[d.flag] ? FLAGS[d.flag] : `<div style="background:${d.tint || 'linear-gradient(120deg,#1d2b4f,#3a2a5b)'}"></div>`;
-    const sub = b5 ? [S.side === 'all' ? 'Запад и Восток' : sideRu(S.side), S.color === 'all' ? 'все альянсы' : `альянс ${colorRu(S.color).toLowerCase()}`, aggregated() ? 'первые лиги' : `Лига ${S.liga}`].join(' · ') : periodName(S.period);
+    // the month (or season) under the name is the period picker itself: one line instead of a name, a caption and a button
+    const sub = `<button class="tn-per" data-dd="period" aria-haspopup="dialog">${esc(periodName(S.period))}${ICO.caret}</button>`;
     let sel = '';
     if (b5) {
       const mine = MINE5().mine;
@@ -190,15 +191,16 @@
       sel = `<div class="tn-sel">
         <div class="seg tn-side" role="tablist" aria-label="Конференция">${sides.map(([k, l]) => `<button role="tab" data-tside="${k}" aria-selected="${S.side === k}">${l}${mine.side === k ? '<i class="me-dot" aria-label="ваша конференция"></i>' : ''}</button>`).join('')}</div>
         <div class="tn-colors" role="radiogroup" aria-label="Цвет альянса">${colors.map(([k, l, c]) => `<button role="radio" data-tcolor="${k}" aria-checked="${S.color === k}" style="--c:${c}"><i></i>${l}${MINE5().color === k ? '<b class="me-dot"></b>' : ''}</button>`).join('')}</div>
-        <div class="tn-dd">${aggregated() ? '<span class="dd off">Первые лиги</span>' : `<button class="dd" data-dd="liga" aria-haspopup="listbox">Лига ${S.liga}${ICO.caret}</button>`}<button class="dd" data-dd="period" aria-haspopup="listbox">${periodName(S.period)}${ICO.caret}</button></div></div>`;
-    } else sel = `<div class="tn-sel"><div class="tn-dd"><button class="dd" data-dd="period" aria-haspopup="listbox">${periodName(S.period)}${ICO.caret}</button></div></div>`;
-    const tl = (b5 ? S.period === CUR : true) && d.stages ? `<div class="tn-tl">${timelineHTML({ id: 'tn-' + d.id, stages: d.stages, mineTeam: null }, TODAY)}</div>` : '';
+        <div class="tn-dd">${aggregated() ? '<span class="dd off">Первые лиги</span>' : `<button class="dd" data-dd="liga" aria-haspopup="listbox">Лига ${S.liga}${ICO.caret}</button>`}</div></div>`;
+    }
+    // the timeline: a tap on a dot opens what happens there, with a way to the rules
+    const tl = (b5 ? S.period === CUR : true) && d.stages ? `<div class="tn-tl">${timelineHTML({ id: 'tn-' + d.id, stages: d.stages, mineTeam: null, rules: true }, TODAY)}</div>` : '';
     return `<header class="tn-hero"><div class="tn-art" aria-hidden="true">${art}</div>
       <nav class="tn-crumb" aria-label="Раздел">${d.crumb.filter(Boolean).map(esc).join('<i>›</i>')}</nav>
-      <div class="tn-id"><span class="tn-logo ${d.logo ? '' : 'svg'}">${logo}</span><div class="tx"><h1>${esc(d.name)}</h1><p>${esc(sub)}</p></div></div>
+      <div class="tn-id"><span class="tn-logo ${d.logo ? '' : 'svg'}">${logo}</span><div class="tx"><h1>${esc(d.name)}</h1>${sub}</div></div>
       ${sel}${tl}</header>`;
   }
-  const TABS = () => [['table', S.code === 'acl' ? 'Сетка' : 'Таблица'], ['cal', 'Календарь'], ['players', 'Игроки'], ['auction', desc().auctionName], ['sum', 'Сводка']];
+  const TABS = () => [['table', S.code === 'acl' ? 'Сетка' : 'Таблица'], ['cal', 'Календарь'], ['players', 'Игроки'], ['auction', desc().auctionName], ['sum', 'Сводка'], ['rules', 'Правила и рейтинг']];
 
   /* ---------- Alliance Champions League: qualification → group stage → play-off, no draw ---------- */
   // the qualification auction sells 4 places; the same generator gives every monthly edition
@@ -264,16 +266,14 @@
   function stagePane() {
     const L = aclLeague(), stg = S.stg || curStage(), cur = curStage();
     const chips = `<div class="tn-chips stg">${STAGES_ACL.map(([k, l]) => `<button class="chip2" data-stg="${k}" aria-selected="${stg === k}">${l}${k === cur ? '<i class="now" aria-label="идёт сейчас"></i>' : ''}</button>`).join('')}</div>`;
-    if (stg === 'qual') return chips + `<p class="tn-cap">Один матч. 4 победителя выходят в групповой этап, проигравшие переходят в групповой этап Alliance Europa League</p>`
-      + `<div class="prs">${L.qual.map(m => pairCard(m, { qual: true })).join('')}</div>`
+    if (stg === 'qual') return chips + `<div class="prs">${L.qual.map(m => pairCard(m, { qual: true })).join('')}</div>`
       + `<div class="tn-legend"><span><span class="tg-auc">${I.gavel}</span>место куплено на аукционе</span><span><span class="tg-ael"><img src="${AEL_LOGO}" alt="">${ICO.down}</span>переходит в групповой этап Alliance EL</span></div>`;
     const subs = stg === 'group' ? [] : [['qf', '1/4 финала'], ['sf', '1/2 финала'], ['f', 'Финал']];
     const sub = subs.some(s => s[0] === S.stgSub) ? S.stgSub : (subs[0] || [])[0];
     const subChips = `<div class="seg tn-sub sub${subs.length}" role="tablist">${subs.map(([k, l]) => `<button role="tab" data-stgsub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>`;
     if (stg === 'group') {
       const rows = standings([{ teams: L.group, rounds: L.gRounds }]), me = mineTeam();
-      return chips + `<p class="tn-cap">8 команд, у каждой 3 матча. Все места дают путёвку в 1/4 финала: 1-е играет с 8-м, 2-е с 7-м</p>
-        <div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>Мячи</th><th>О</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
+      return chips + `<div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>Мячи</th><th>О</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''} ${isPh(r.n) ? 'ph' : ''}"><td class="s p">${i + 1}</td><td class="s n"><span class="tm">${tcrest(r.n)}<b>${esc(r.n)}</b></span></td><td>${r.mp}</td><td>${r.gf}-${r.ga}</td><td class="pts">${r.pts}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`).join('')}</tbody></table></div>`;
     }
     const list = { qf: L.qf, sf: L.sf, f: L.fin }[sub];
@@ -284,8 +284,7 @@
     const winners = A0 => `<div class="au-list">${A0.win.map(b => `<div class="bid win"><span class="who">${crest(b.team)}<b>${esc(b.team)}</b></span><span class="am num">${b.amount}${TKN}</span><span class="ok">${ICO.check}</span></div>`).join('')}</div>`;
     const card = (A0, label) => `<div class="au-card"><div class="lg"><span class="lg-l"><img src="${A}alliance-champions-league-avatar.webp" alt=""></span><span class="tx"><b>Alliance Champions League ${mShort(A0.month)}</b><small>${label}</small></span><button class="bids" data-bids="acl|${A0.month}">${A0.bids.length} ${plural(A0.bids.length, 'заявка', 'заявки', 'заявок')}${I.right}</button></div>${winners(A0).replace('class="au-list"', 'class="au-in"')}</div>`;
     const best = HISTORY.concat(CUR).map(aclAuction).flatMap(x => x.bids.map(b => ({ ...b, month: x.month }))).sort((x, y) => y.amount - x.amount)[0];
-    return `<div class="au-h"><div><b>Аукцион Alliance Champions League</b><small>4 места в квалификации</small></div><span class="bal num">${MY_TOKENS}${TKN}</span></div>
-      <h3 class="tn-h">Аукцион <small>завершился ${days} ${plural(days, 'день', 'дня', 'дней')} назад · турнир сформирован</small></h3>${card(a, 'Квалификация · 4 места')}
+    return `<h3 class="tn-h first">Аукцион <small>завершился ${days} ${plural(days, 'день', 'дня', 'дней')} назад · турнир сформирован</small></h3>${card(a, 'Квалификация · 4 места')}
       <h3 class="tn-h">Победители аукциона прошлого сезона <small>${mName(prev.month)}</small></h3>${card(prev, 'Квалификация · 4 места')}
       <h3 class="tn-h">Статистика</h3><p class="tn-cap">Самая высокая заявка за всё время</p>
       <div class="au-rec"><span class="who">${crest(best.team)}<span><b>${esc(best.team)}</b><small>${mShort(best.month)}</small></span></span><span class="big num">${best.amount}</span>${TKN}</div>`;
@@ -306,12 +305,16 @@
   }
 
   /* ---------- calendar ---------- */
+  // a match is always two lines, home above away, scores on the right — as on the tournaments screen (owner's rule 2026-12-12)
   function matchHTML(m, me, dated) {
-    const st = resOf(m), mine = m.home === me || m.away === me;
-    const sc = st.score ? `<span class="sc num ${st.s}">${st.score[0]}<i>:</i>${st.score[1]}</span>` : `<span class="sc num tm">${esc(m.kickoff || '')}</span>`;
-    const lost = k => st.s === 'done' && st.score && st.score[k] < st.score[1 - k] ? ' lose' : '';
-    return `<div class="mr ${mine ? 'me' : ''} ${st.s} ${dated ? 'dated' : ''}">${st.s === 'live' ? `<span class="lv num">${esc(st.min)}</span>` : dated ? `<span class="lv dd num">${dayShort(m.date)}</span>` : ''}
-      <span class="h${lost(0)}"><b>${esc(m.home)}</b>${tcrest(m.home)}</span>${sc}<span class="a${lost(1)}">${tcrest(m.away)}<b>${esc(m.away)}</b></span></div>`;
+    const st = resOf(m), mine = m.home === me || m.away === me, sc = st.score;
+    const time = st.s === 'live' ? `<span class="m-time live num"><i></i>${esc(st.min)}</span>`
+      : st.s === 'done' ? `<span class="m-time dated num"><b>${dated ? dayShort(m.date) : ''}</b>${m.pens ? 'пен.' : ''}</span>`
+      : dated ? `<span class="m-time dated num"><b>${dayShort(m.date)}</b>${esc(m.kickoff || '')}</span>` : `<span class="m-time num">${esc(m.kickoff || '')}</span>`;
+    const lost = k => st.s === 'done' && sc && (sc[k] < sc[1 - k] || (sc[k] === sc[1 - k] && m.win != null && m.win !== k));
+    const team = (n, k) => `<div class="m-team ${lost(k) ? 'lose' : ''}">${tcrest(n)}<span class="nm">${esc(n)}</span></div>`;
+    const score = sc ? `<div class="m-sc num ${st.s}"><span class="${lost(0) ? 'lose' : ''}">${sc[0]}</span><span class="${lost(1) ? 'lose' : ''}">${sc[1]}</span>${m.pens ? `<span class="pen">${m.pens.join(':')}</span>` : ''}</div>` : '';
+    return `<div class="m ${st.s} ${mine ? 'me' : ''}">${mine ? '<span class="ring" aria-hidden="true"></span>' : ''}${time}<div class="m-teams">${team(m.home, 0)}${team(m.away, 1)}</div>${score}</div>`;
   }
   // Alliance CL calendar: a block per stage, every match carries its date
   function aclCalPane() {
@@ -394,13 +397,13 @@
     const color = S.color, side = S.side, month = SEASONS[S.period] ? CUR : S.period;
     const cur = month === CUR, a = slotAuction(color, side, month), prevA = slotAuction(color, side, mAdd(month, -1));
     const end = at(a.date, '23:59'), started = now() >= at(a.date, '00:00');
-    const head = `<div class="au-h"><div><b>Аукцион BIG 5</b><small>${colorRu(color)} · ${sideRu(side)} · слот в Первой лиге</small></div><span class="bal num">${MY_TOKENS}${TKN}</span></div>`;
+    const head = '';
     const done = A0 => `<div class="au-card"><div class="lg"><span class="lg-l"><img src="${A}${B5(color).img}-logo.webp" alt=""></span><b>BIG 5 · Лига 1</b><button class="bids" data-bids="${color}|${side}|${A0.month}">${A0.bids.length} ${plural(A0.bids.length, 'ставка', 'ставки', 'ставок')}${I.right}</button></div>${bidRow(A0.win, true)}</div>`;
     let body = '';
-    if (cur && !started) body = `<h3 class="tn-h">Ближайший аукцион <small>${dayLong(a.date)}</small></h3>
+    if (cur && !started) body = `<h3 class="tn-h first">Ближайший аукцион <small>${dayLong(a.date)}</small></h3>
       <div class="au-next"><span class="ic">${I.gavel}</span><div><b>Свободный слот в Первой лиге</b><small>Ставки принимаются в последний день месяца. Шаг ставки — 5 жетонов</small></div><span class="left num" data-left="${at(a.date, '00:00')}">${fmtLeft(at(a.date, '00:00') - now())}</span></div>
       <h3 class="tn-h">Прошлый аукцион <small>завершён ${Math.round((now() - at(prevA.date, '23:59')) / 864e5)} ${plural(Math.round((now() - at(prevA.date, '23:59')) / 864e5), 'день', 'дня', 'дней')} назад</small></h3>${done(prevA)}`;
-    else body = `<h3 class="tn-h">Аукцион <small>${mName(month)} · ${end < now() ? 'завершён' : 'идёт'}</small></h3>${done(a)}`;
+    else body = `<h3 class="tn-h first">Аукцион <small>${mName(month)} · ${end < now() ? 'завершён' : 'идёт'}</small></h3>${done(a)}`;
     const hist = HISTORY.map(m => slotAuction(color, side, m));
     const best = hist.reduce((x, y) => y.win.amount > x.win.amount ? y : x);
     body += `<h3 class="tn-h">Рекорды</h3><p class="tn-cap">Самая высокая ставка за всё время</p>
@@ -417,7 +420,7 @@
     const r = rng('cupauc' + d.id), teams = pick(BOFP_TEAMS.map(x => x.name), 'cupauc' + d.id, 12, ME.team);
     const bids = teams.map((t, i) => ({ team: t, liga: 1 + Math.floor(r() * 3), amount: 60 + Math.floor(r() * 50) * 5, date: st.f, time: '' })).sort((a, b) => b.amount - a.amount);
     const done = at(st.t, '23:59') < now();
-    const head = `<div class="au-h"><div><b>${esc(st.n)}</b><small>${esc(d.name)} · ${places} ${plural(places, 'место', 'места', 'мест')}</small></div><span class="bal num">${MY_TOKENS}${TKN}</span></div>`;
+    const head = `<h3 class="tn-h first">${esc(st.n)} <small>${places} ${plural(places, 'место', 'места', 'мест')}</small></h3>`;
     if (!done) return head + `<div class="au-next"><span class="ic">${I.gavel}</span><div><b>${dayLong(st.f)}</b><small>${esc(st.ms.join('. '))}</small></div><span class="left num" data-left="${at(st.f, '00:00')}">${fmtLeft(at(st.f, '00:00') - now())}</span></div>`;
     return head + `<h3 class="tn-h">Выигравшие ставки <i class="cnt">${places}</i></h3><div class="au-list">${bids.slice(0, places).map(b => bidRow(b, true)).join('')}</div>
       <h3 class="tn-h">Перебитые ставки <i class="cnt">${bids.length - places}</i></h3><div class="au-list">${bids.slice(places).map(b => bidRow(b, false)).join('')}</div>`;
@@ -444,13 +447,7 @@
     const near = L.rounds.filter(r => r.matches.length && r.date <= addDays(TODAY, 7)).slice(-4).reverse();
     if (!near.length) return sub + '<p class="tn-empty">Аукционов пока не было</p>';
     const round = near[Math.min(S.aucRound, near.length - 1)];
-    if (S.aucSub === 'rating') {
-      const team = me || L.teams[0], ppl = roster(team + ' фан-клуб').concat(roster(team + ' резерв')).map((p, i) => ({ ...p, me: false, pts: 0 }));
-      if (me) ppl[6] = { name: ME_NAME, me: true };
-      const list = ppl.map(p => ({ ...p, pts: 400 + hash(p.name + team + 'rt') % 900, mp: 4 + hash(p.name + 'mp') % 12 })).sort((a, b) => b.pts - a.pts);
-      return sub + `<p class="tn-cap">${me ? `Рейтинг фан-клуба «${esc(team)}»` : `Рейтинг фан-клуба «${esc(team)}» · Ваш фан-клуб в турнире не участвует`}. Первые ${SLOTS} — в составе на тур без аукциона</p>
-        <div class="rt">${list.map((p, i) => `<div class="rt-r ${p.me ? 'me' : ''} ${i < SLOTS ? 'in' : ''}"><span class="p num">${i + 1}</span><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b><span class="mp num">${p.mp} ${plural(p.mp, 'тур', 'тура', 'туров')}</span><span class="pt num">${fmt(p.pts)}</span></div>`).join('')}</div>`;
-    }
+    if (S.aucSub === 'rating') return sub + fanRating();
     const chipsHTML = `<div class="tn-chips">${near.map((r, i) => `<button class="chip2" data-around="${i}" aria-selected="${i === Math.min(S.aucRound, near.length - 1)}">${esc(r.n)}</button>`).join('')}</div>`;
     const team = me || L.teams[0], a = squadAuction(team, round), done = a.end < now();
     const all = L.teams.map(t => ({ t, b: squadAuction(t, round).win[0] })).sort((x, y) => y.b.amount - x.b.amount)[0];
@@ -462,9 +459,42 @@
       <h3 class="tn-h">Самая крупная ставка турнира</h3>
       <div class="au-rec"><span class="who">${crest(all.t)}<span><b>${esc(all.b.who)}</b><small>${esc(all.t)} · ${esc(round.n)}</small></span></span><span class="big num">${fmtK(all.b.amount)}</span>${COIN}</div>`;
   }
+  function fanRating() {
+    const L = realLeague(S.code), me = L.mine, team = me || L.teams[0], ppl = roster(team + ' фан-клуб').concat(roster(team + ' резерв')).map(p => ({ ...p, me: false, pts: 0 }));
+    if (me) ppl[6] = { name: ME_NAME, me: true };
+    const list = ppl.map(p => ({ ...p, pts: 400 + hash(p.name + team + 'rt') % 900, mp: 4 + hash(p.name + 'mp') % 12 })).sort((a, b) => b.pts - a.pts);
+    return `<p class="tn-cap">${me ? `Рейтинг фан-клуба «${esc(team)}»` : `Рейтинг фан-клуба «${esc(team)}» · Ваш фан-клуб в турнире не участвует`}. Первые ${SLOTS} — в составе на тур без аукциона</p>
+      <div class="rt">${list.map((p, i) => `<div class="rt-r ${p.me ? 'me' : ''} ${i < SLOTS ? 'in' : ''}"><span class="p num">${i + 1}</span><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b><span class="mp num">${p.mp} ${plural(p.mp, 'тур', 'тура', 'туров')}</span><span class="pt num">${fmt(p.pts)}</span></div>`).join('')}</div>`;
+  }
   function auctionPane() {
     if (isB5()) return teamAuctionB5();
     return S.kind === 'bofp' ? teamAuctionCup() : individualAuction();
+  }
+
+  /* ---------- rules & rating: every stage's rules live here, nowhere else ---------- */
+  function rulesHTML(hl) {
+    const d = desc(), st = d.stages || [], cur = st.findIndex(x => TODAY >= x.f && TODAY <= x.t);
+    const dates = x => x.f === x.t ? dayLong(x.f) : `${dayShort(x.f)} — ${dayShort(x.t)}`;
+    return `<div class="ru">${st.map((x, i) => `<section class="ru-st ${i === hl ? 'hl' : ''} ${i === cur ? 'cur' : ''}" data-ru="${i}">
+      <div class="ru-h"><b>${esc(x.n)}</b>${i === cur ? '<span class="now">сейчас</span>' : ''}<small class="num">${dates(x)}</small></div>
+      ${x.ms && x.ms.length ? `<ul>${x.ms.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>`).join('') || '<p class="tn-empty sm">Правила появятся вместе с календарём</p>'}</div>`;
+  }
+  // the alliance rating decides who gets the places; its top shows here and opens in full
+  function allianceTop() {
+    const ar = window.AR; if (!ar || !ar.data) return '';
+    const m = ar.S && ar.S.month, key = m && ar.data[0].month[m] ? m : Object.keys(ar.data[0].month)[0];
+    const list = [...ar.data].sort((a, b) => b.month[key].rating - a.month[key].rating).slice(0, 8);
+    return `<p class="tn-cap">Рейтинг альянсов · ${esc(key)}</p><div class="au-list">${list.map((a, i) => `<div class="ru-al"><span class="p num">${i + 1}</span><b class="cd" style="color:${a.color}">${a.conf.toUpperCase()}</b><span class="nm">${esc(a.name)}</span><span class="pt num">${a.month[key].rating.toFixed(3)}</span></div>`).join('')}</div>
+      <button class="tn-more" data-ropen>Весь рейтинг альянсов${I.right}</button>`;
+  }
+  function rulesPane() {
+    const real = !isB5() && S.kind === 'real';
+    return `<h3 class="tn-h first">Правила</h3>${rulesHTML(-1)}<h3 class="tn-h">Рейтинг</h3>${real ? fanRating() : allianceTop()}`;
+  }
+  function rulesSheet(i) {
+    sheet(`<h3 class="sh-t">Правила · ${esc(desc().name)}</h3><div class="sh-sc">${rulesHTML(i)}</div>`, true);
+    const el = q(`#tnSheet [data-ru="${i}"]`), sc = q('#tnSheet .sh-sc');
+    if (el && sc) sc.scrollTop = Math.max(0, el.offsetTop - sc.offsetTop - 8);
   }
 
   /* ---------- summary ---------- */
@@ -539,20 +569,23 @@
   /* ---------- shell ---------- */
   function pane() {
     if (aggregated() && S.tab !== 'sum') { S.side = S.side === 'all' ? MINE5().mine.side : S.side; S.color = S.color === 'all' ? MINE5().color : S.color; }
-    return { table: tablePane, cal: calPane, players: playersPane, auction: auctionPane, sum: sumPane }[S.tab]();
+    return { table: tablePane, cal: calPane, players: playersPane, auction: auctionPane, sum: sumPane, rules: rulesPane }[S.tab]();
   }
   function render(keep) {
     const root = q('#tn'), sc = q('#tnScroll'), heroH = sc ? q('.tn-hero').offsetHeight : 0, stuck = sc && sc.scrollTop >= heroH, top = sc ? sc.scrollTop : 0;
     const body = pane(), d = desc();
-    root.innerHTML = `<div class="tn-bar"><button class="ib" data-tback aria-label="Назад">${ICO.back}</button><span class="ttl"><b>${esc(d.name)}</b></span><button class="icon-btn avatar" data-tprof aria-label="Профиль">${AVATAR}</button></div>
+    const tokens = S.tab === 'auction' && (isB5() || S.kind === 'bofp') ? `<span class="balance glass num tk" aria-label="Жетоны: ${MY_TOKENS}"><span>${MY_TOKENS}</span>${TKN}</span>` : '';
+    root.innerHTML = `<div class="tn-bar"><button class="ib" data-tback aria-label="Назад">${ICO.back}</button><span class="ttl"><b>${esc(d.name)}</b></span>
+      <span class="tn-bal">${tokens}<span class="balance glass num" aria-label="Баланс: 10 474 725 монет"><span>10,4 М</span><img src="${A}buffs/coin.webp" alt=""></span><button class="icon-btn avatar" data-tprof aria-label="Профиль">${AVATAR}</button></span></div>
       <div class="tn-scroll" id="tnScroll">${hero()}
         <nav class="tn-tabs" role="tablist">${TABS().map(([k, l]) => `<button role="tab" data-ttab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</nav>
         <div class="tn-pane">${body}</div></div>`;
     const n = q('#tnScroll');
     if (keep) n.scrollTop = stuck ? Math.max(q('.tn-hero').offsetHeight, top) : top;
-    onScroll();
+    SNAP.last = n.scrollTop; onScroll();
     const tabs = q('.tn-tabs [aria-selected="true"]'); if (tabs) tabs.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
+  const SNAP = { last: 0 }; // the last scroll position seen by the hero snap; a redraw resets it
   function onScroll() { const sc = q('#tnScroll'), h = q('.tn-hero'); if (sc && h) q('#tn').classList.toggle('stuck', sc.scrollTop > h.offsetHeight - 10); }
 
   /* ---------- sheets: dropdowns and bid history ---------- */
@@ -566,6 +599,30 @@
     if (kind === 'team') { title = 'Команда'; items = leagues()[0].teams.map(t => [t, t, t === mineTeam() ? 'Ваша команда' : '']); }
     const cur = kind === 'liga' ? S.liga : kind === 'period' ? S.period : S.pteam;
     sheet(`<h3 class="sh-t">${title}</h3><div class="sh-l" role="listbox">${items.map(([k, l, note]) => `<button role="option" data-opt="${esc(k)}" aria-selected="${String(k) === String(cur)}">${kind === 'team' ? crest(k) : ''}<span>${esc(l)}${note ? `<small>${note}</small>` : ''}</span>${String(k) === String(cur) ? ICO.check : ''}</button>`).join('')}</div>`);
+  }
+  const PER_MONTHS = () => [CUR, ...HISTORY];
+  function periodSheet() {
+    S.sheet = 'period';
+    const real = !isB5() && S.kind !== 'bofp';
+    if (real) {
+      const seasons = ['S2324', 'S2425']; if (S.py == null || !seasons[S.py]) S.py = seasons.indexOf(S.period) < 0 ? 1 : seasons.indexOf(S.period);
+      const k = seasons[S.py];
+      return sheet(`<h3 class="sh-t">Период</h3><div class="pp-y" data-pyswipe><button data-py="-1" aria-label="Раньше" ${S.py ? '' : 'disabled'}>${ICO.back}</button><b>${esc(SEASONS[k].n)}</b><button data-py="1" aria-label="Позже" ${S.py < seasons.length - 1 ? '' : 'disabled'}>${ICO.back}</button></div>
+        <div class="pp-m one"><button data-opt="${k}" aria-selected="${S.period === k}">Весь сезон</button></div>`);
+    }
+    const months = PER_MONTHS(), years = [...new Set(months.map(m => +m.slice(0, 4)))].sort();
+    if (S.py == null || !years.includes(S.py)) S.py = +(SEASONS[S.period] ? CUR : S.period).slice(0, 4);
+    const y = S.py, i = years.indexOf(y);
+    const grid = MS.map((l, k) => { const m = `${y}-${String(k + 1).padStart(2, '0')}`, ok = months.includes(m); return `<button data-opt="${m}" aria-selected="${S.period === m}" ${ok ? '' : 'disabled'}>${l}${m === CUR ? '<i class="now" aria-label="текущий месяц"></i>' : ''}</button>`; }).join('');
+    const seasons = isB5() ? `<div class="pp-s">${['S2425', 'S2324'].map(k => `<button data-opt="${k}" aria-selected="${S.period === k}">${SEASONS[k].n}</button>`).join('')}</div>` : '';
+    sheet(`<h3 class="sh-t">Период</h3><div class="pp-y" data-pyswipe><button data-py="-1" aria-label="Предыдущий год" ${i > 0 ? '' : 'disabled'}>${ICO.back}</button><b class="num">${y}</b><button data-py="1" aria-label="Следующий год" ${i < years.length - 1 ? '' : 'disabled'}>${ICO.back}</button></div>
+      <div class="pp-m">${grid}</div>${seasons}`);
+  }
+  function stepYear(dir) {
+    const real = !isB5() && S.kind !== 'bofp';
+    if (real) { const n = S.py + dir; if (n < 0 || n > 1) return; S.py = n; return periodSheet(); }
+    const years = [...new Set(PER_MONTHS().map(m => +m.slice(0, 4)))]; if (!years.includes(S.py + dir)) return;
+    S.py += dir; periodSheet();
   }
   function bidsSheet(key) {
     if (key.startsWith('acl|')) {
@@ -593,7 +650,8 @@
       const b = BIG5.find(x => x.code === o.code) || MINE5(), m = b.mine;
       S.kind = 'big5'; S.code = 'big5'; S.color = b.color; S.side = o.side || (m ? m.side : 'West'); S.liga = o.liga || (m && m.side === S.side ? m.liga : 1);
     } else { S.kind = o.kind; S.code = o.code; S.period = o.kind === 'bofp' ? CUR : 'S2425'; } // BofP cups are monthly, leagues run a season
-    render(); q('#tnScroll').scrollTop = 0; show(true); onScroll();
+    delete state.stage['tn-' + desc().id];
+    render(); q('#tnScroll').scrollTop = 0; SNAP.last = 0; show(true); onScroll();
     return true;
   }
   // a card from the tournaments screen
@@ -626,7 +684,10 @@
       if (d.ttab) { S.tab = d.ttab; render(true); return; }
       if (d.tside) { S.side = d.tside; S.pteam = null; return render(true); }
       if (d.tcolor) { S.color = d.tcolor; S.pteam = null; return render(true); }
+      if (d.dd === 'period') { S.py = null; return periodSheet(); }
       if (d.dd) return dropdown(d.dd);
+      if (d.rules != null) return rulesSheet(+d.rules);
+      if (d.ropen != null) return window.AR && window.AR.open();
       if (d.stage != null) { const id = 'tn-' + desc().id, k = +d.stage; state.stage[id] = state.stage[id] === k ? undefined : k; return render(true); }
       if (d.go != null) { S.tab = 'auction'; return render(true); }
       if (d.stg) { S.stg = d.stg; S.stgSub = null; return render(true); }
@@ -643,16 +704,38 @@
       if (d.bids) return bidsSheet(d.bids);
     });
     q('#tnSheet').addEventListener('click', e => {
+      const py = e.target.closest('[data-py]'); if (py) return stepYear(+py.dataset.py);
       const ms = e.target.closest('[data-msort]');
       if (ms) { const k = ms.dataset.msort; S.msort = { ...S.msort, k, d: S.msort.k === k ? -S.msort.d : -1 }; return allSheet(S.allK); }
       const o = e.target.closest('[data-opt]'); if (!o) return;
       const v = o.dataset.opt;
       if (S.sheet === 'liga') S.liga = +v;
-      else if (S.sheet === 'period') { if (!isB5()) { closeSheet(); if (v !== S.period) toast(`${periodName(v)}: архив — заглушка`); return; } S.period = v; }
+      else if (S.sheet === 'period') { if (!isB5() && v !== CUR && v !== 'S2425') { closeSheet(); toast(`${periodName(v)}: архив — заглушка`); return; } S.period = v; }
       else if (S.sheet === 'team') { S.pf = 'team'; S.pteam = v; }
       closeSheet(); render(true);
     });
+    let sx = null, sy = 0;
+    q('#tnSheet').addEventListener('touchstart', e => { sx = S.sheet === 'period' ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
+    q('#tnSheet').addEventListener('touchend', e => {
+      if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepYear(dx < 0 ? 1 : -1);
+    }, { passive: true });
     q('#tnScrim').addEventListener('click', closeSheet);
+    // the hero never stops half-way: scrolled down a little, it folds away and the tabs reach the top; up, it opens again
+    let dir = 0, touching = false, idle = null;
+    const snap = () => {
+      const sc = q('#tnScroll'), h = q('.tn-hero'); if (!sc || !h || touching) return;
+      const top = sc.scrollTop, H = h.offsetHeight;
+      if (top <= 0 || top >= H) return;
+      sc.scrollTo({ top: dir < 0 ? 0 : H, behavior: 'smooth' });
+    };
+    root.addEventListener('touchstart', () => { touching = true; }, { passive: true });
+    root.addEventListener('touchend', () => { touching = false; clearTimeout(idle); idle = setTimeout(snap, 160); }, { passive: true });
+    root.addEventListener('scroll', e => {
+      if (e.target.id !== 'tnScroll') return;
+      const top = e.target.scrollTop; if (top !== SNAP.last) dir = top > SNAP.last ? 1 : -1; SNAP.last = top;
+      clearTimeout(idle); idle = setTimeout(snap, 160);
+    }, true);
     document.addEventListener('keydown', e => { if (e.key !== 'Escape' || q('#tn').hidden) return; if (q('#tnSheet').classList.contains('show')) closeSheet(); else show(false); });
     // any footer tab leaves the tournament screen
     q('#tabbar').addEventListener('click', e => { if (e.target.closest('[data-tab]')) show(false); });
