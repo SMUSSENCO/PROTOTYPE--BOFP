@@ -458,7 +458,7 @@ async function check(name, fn) {
       assert.deepEqual(await page.locator('.tn-tabs button').allInnerTexts(), ['ТАБЛИЦА', 'КАЛЕНДАРЬ', 'ИГРОКИ', 'АУКЦИОН', 'СВОДКА', 'ПРАВИЛА И РЕЙТИНГ']);
       // one line under the name: the month is the period picker; coins sit by the avatar
       assert.equal(await page.locator('.tn-hero .tn-dd [data-dd="period"]').count(), 0, 'no separate period button');
-      assert.match(await page.locator('.tn-hero .tn-per').innerText(), /Август 2024/);
+      assert.deepEqual(await page.locator('.tn-hero .tn-per').allInnerTexts(), ['Август', '2024'], 'month left, year right');
       assert.match(await page.locator('.tn-bar .balance').innerText(), /10,4 М/);
       assert.equal(await page.locator('.tn-bar .balance.tk').count(), 0, 'no tokens outside the auction');
       assert.equal(await page.locator('.tn-hero .tl-card').count(), 0, 'the stage card is folded until a dot is tapped');
@@ -468,19 +468,20 @@ async function check(name, fn) {
       assert.match(await page.locator('#tnSheet .sh-t').innerText(), /Правила/);
       assert.equal(await page.locator('#tnSheet .ru-st.hl').count(), 1, 'the tapped stage is marked in the rules');
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
-      await page.locator('.tn-hero .tn-per').click(); await page.waitForTimeout(400);
-      assert.equal(await page.locator('#tnSheet .pp-y b').innerText(), '2024');
-      assert.equal(await page.locator('#tnSheet .pp-m button').count(), 12, 'twelve months under the year');
+      await page.locator('.tn-hero [data-dd="month"]').click(); await page.waitForTimeout(400);
+      assert.equal(await page.locator('#tnSheet .pp-m button').count(), 12, 'twelve months of the year');
       assert.equal(await page.locator('#tnSheet .pp-m [aria-selected="true"]').innerText(), 'Авг');
-      await page.locator('#tnSheet [data-py="-1"]').click(); await page.waitForTimeout(100);
-      assert.equal(await page.locator('#tnSheet .pp-y b').innerText(), '2023', 'the year steps back');
-      await page.locator('#tnSheet [data-opt="2023-11"]').click(); await page.waitForTimeout(300);
-      assert.match(await page.locator('.tn-hero .tn-per').innerText(), /Ноябрь 2023/);
-      await page.locator('.tn-hero .tn-per').click(); await page.waitForTimeout(400);
-      await page.locator('#tnSheet [data-py="1"]').click(); await page.locator('#tnSheet [data-opt="2024-08"]').click(); await page.waitForTimeout(300);
-      assert.equal(await page.locator('.tn-nav [data-tside="West"]').getAttribute('aria-pressed'), 'true', 'West is on');
-      assert.equal(await page.locator('.tn-nav [data-tside="East"]').getAttribute('aria-pressed'), 'false');
-      assert.equal(await page.locator('.tn-nav .tn-colors button').count(), 4, 'W · four colours · E in one row');
+      await page.locator('#tnSheet [data-opt="2024-07"]').click(); await page.waitForTimeout(300);
+      assert.match(await page.locator('.tn-hero [data-dd="month"]').innerText(), /Июль/);
+      await page.locator('.tn-hero [data-dd="year"]').click(); await page.waitForTimeout(400);
+      await page.locator('#tnSheet [data-opt="2023"]').click(); await page.waitForTimeout(300);
+      assert.deepEqual(await page.locator('.tn-hero .tn-per').allInnerTexts(), ['Декабрь', '2023'], 'another year keeps the month where it can, else its latest');
+      await page.locator('.tn-hero [data-dd="year"]').click(); await page.waitForTimeout(400);
+      await page.locator('#tnSheet [data-opt="2024"]').click(); await page.waitForTimeout(300);
+      await page.locator('.tn-hero [data-dd="month"]').click(); await page.waitForTimeout(400);
+      await page.locator('#tnSheet [data-opt="2024-08"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('.tn-side [aria-selected="true"]').innerText(), 'Запад', 'the series navigation as before');
+      assert.equal(await page.locator('.tn-colors button').count(), 4);
       assert.doesNotMatch(await page.locator('.tb thead').innerText(), /xGA/, 'no xGA');
       const heads = await page.locator('.tb thead th').allInnerTexts();
       assert.ok(heads.indexOf('О') < heads.indexOf('Мячи'), 'points before goals: ' + heads.join(' '));
@@ -530,11 +531,11 @@ async function check(name, fn) {
       assert.match(await page.locator('#tnSheet').innerText(), /Выигравшая ставка[\s\S]*Перебитые ставки/);
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await page.locator('[data-ttab="sum"]').click();
-      await page.locator('[data-tside="West"]').evaluate(e => e.click()); await page.locator('[data-tcolor="all"]').evaluate(e => e.click());
+      await page.locator('[data-tside="all"]').evaluate(e => e.click()); await page.locator('[data-tcolor="all"]').evaluate(e => e.click());
       assert.equal(await page.locator('.tn-tops .top-c').count(), 8, '8 champions and 8 best players in the overall summary');
       assert.match(await page.locator('.tn-pane').innerText(), /Наибольшее число титулов[\s\S]*Лучшие бомбардиры[\s\S]*Лучшие ассистенты[\s\S]*Гол \+ пас[\s\S]*средняя оценка[\s\S]*зарплаты/i);
       await page.locator('[data-ttab="table"]').click();
-      assert.equal(await page.locator('.tn-nav [aria-pressed="true"]').count(), 1, 'the overall view is for the summary only');
+      assert.notEqual(await page.locator('.tn-side [aria-selected="true"]').innerText(), 'Все', 'the overall view is for the summary only');
       // Alliance CL: stages instead of one table, auction places marked, losers drop to the Alliance EL
       await page.evaluate(() => TN.open({ kind: 'bofp', code: 'acl' })); await page.waitForTimeout(200);
       assert.deepEqual(await page.locator('.tn-chips.stg button').allInnerTexts(), ['Квалификация', 'Групповой этап', 'Плей-офф']);

@@ -182,14 +182,18 @@
     const logo = d.logo ? `<img src="${esc(d.logo)}" alt="">` : d.flag && FLAGS[d.flag] ? `<span class="fl">${FLAGS[d.flag]}</span>` : (d.logoSvg || I.ball);
     const art = d.bg ? `<img src="${esc(d.bg)}" alt="">` : d.flag && FLAGS[d.flag] ? FLAGS[d.flag] : `<div style="background:${d.tint || 'linear-gradient(120deg,#1d2b4f,#3a2a5b)'}"></div>`;
     // the month (or season) under the name is the period picker itself: one line instead of a name, a caption and a button
-    const sub = `<button class="tn-per" data-dd="period" aria-haspopup="dialog">${esc(periodName(S.period))}${ICO.caret}</button>`;
+    // month on the left, year on the right: each one is its own picker (owner 2026-12-12)
+    const season = SEASONS[S.period], seasonal = !b5 && S.kind !== 'bofp';
+    const mLabel = season ? 'Весь сезон' : MN[+S.period.slice(5) - 1], yLabel = season ? season.n.replace('Сезон ', '') : S.period.slice(0, 4);
+    const sub = `<div class="tn-per2">${seasonal ? '' : `<button class="tn-per" data-dd="month" aria-haspopup="listbox">${mLabel}${ICO.caret}</button>`}<button class="tn-per" data-dd="year" aria-haspopup="listbox">${yLabel}${ICO.caret}</button></div>`;
     let sel = '';
     if (b5) {
       const mine = MINE5().mine;
+      const sides = (sum ? [['all', 'Все']] : []).concat(SIDES);
       const colors = (sum ? [['all', 'Все', 'conic-gradient(#E5484D 0 25%,#3E7BFA 0 50%,#2FB46E 0 75%,#F2C230 0)']] : []).concat(COLORS);
-      const sideBtn = ([k, l]) => `<button class="nv-side" data-tside="${k}" aria-pressed="${S.side === k || S.side === 'all'}" aria-label="${l}"><b>${k[0]}</b>${mine.side === k ? '<i class="me-dot" aria-label="ваша конференция"></i>' : ''}</button>`;
       sel = `<div class="tn-sel">
-        <div class="tn-nav">${sideBtn(SIDES[0])}<div class="tn-colors" role="radiogroup" aria-label="Цвет альянса">${colors.map(([k, l, c]) => `<button role="radio" data-tcolor="${k}" aria-checked="${S.color === k}" style="--c:${c}">${l === 'Все' ? l : k}${MINE5().color === k ? '<b class="me-dot"></b>' : ''}</button>`).join('')}</div>${sideBtn(SIDES[1])}</div>
+        <div class="seg tn-side" role="tablist" aria-label="Конференция">${sides.map(([k, l]) => `<button role="tab" data-tside="${k}" aria-selected="${S.side === k}">${l}${mine.side === k ? '<i class="me-dot" aria-label="ваша конференция"></i>' : ''}</button>`).join('')}</div>
+        <div class="tn-colors" role="radiogroup" aria-label="Цвет альянса">${colors.map(([k, l, c]) => `<button role="radio" data-tcolor="${k}" aria-checked="${S.color === k}" style="--c:${c}"><i></i>${l}${MINE5().color === k ? '<b class="me-dot"></b>' : ''}</button>`).join('')}</div>
         <div class="tn-dd">${aggregated() ? '<span class="dd off">Первые лиги</span>' : `<button class="dd" data-dd="liga" aria-haspopup="listbox">Лига ${S.liga}${ICO.caret}</button>`}</div></div>`;
     }
     // the timeline: a tap on a dot opens what happens there, with a way to the rules
@@ -613,28 +617,23 @@
     sheet(`<h3 class="sh-t">${title}</h3><div class="sh-l" role="listbox">${items.map(([k, l, note]) => `<button role="option" data-opt="${esc(k)}" aria-selected="${String(k) === String(cur)}">${kind === 'team' ? crest(k) : ''}<span>${esc(l)}${note ? `<small>${note}</small>` : ''}</span>${String(k) === String(cur) ? ICO.check : ''}</button>`).join('')}</div>`);
   }
   const PER_MONTHS = () => [CUR, ...HISTORY];
-  function periodSheet() {
-    S.sheet = 'period';
-    const real = !isB5() && S.kind !== 'bofp';
-    if (real) {
-      const seasons = ['S2324', 'S2425']; if (S.py == null || !seasons[S.py]) S.py = seasons.indexOf(S.period) < 0 ? 1 : seasons.indexOf(S.period);
-      const k = seasons[S.py];
-      return sheet(`<h3 class="sh-t">Период</h3><div class="pp-y" data-pyswipe><button data-py="-1" aria-label="Раньше" ${S.py ? '' : 'disabled'}>${ICO.back}</button><b>${esc(SEASONS[k].n)}</b><button data-py="1" aria-label="Позже" ${S.py < seasons.length - 1 ? '' : 'disabled'}>${ICO.back}</button></div>
-        <div class="pp-m one"><button data-opt="${k}" aria-selected="${S.period === k}">Весь сезон</button></div>`);
-    }
-    const months = PER_MONTHS(), years = [...new Set(months.map(m => +m.slice(0, 4)))].sort();
-    if (S.py == null || !years.includes(S.py)) S.py = +(SEASONS[S.period] ? CUR : S.period).slice(0, 4);
-    const y = S.py, i = years.indexOf(y);
+  const perYear = () => +(SEASONS[S.period] ? CUR : S.period).slice(0, 4);
+  // the month picker: the twelve months of the chosen year (BIG 5 also has whole seasons)
+  function monthSheet() {
+    S.sheet = 'month';
+    const months = PER_MONTHS(), y = perYear();
     const grid = MS.map((l, k) => { const m = `${y}-${String(k + 1).padStart(2, '0')}`, ok = months.includes(m); return `<button data-opt="${m}" aria-selected="${S.period === m}" ${ok ? '' : 'disabled'}>${l}${m === CUR ? '<i class="now" aria-label="текущий месяц"></i>' : ''}</button>`; }).join('');
     const seasons = isB5() ? `<div class="pp-s">${['S2425', 'S2324'].map(k => `<button data-opt="${k}" aria-selected="${S.period === k}">${SEASONS[k].n}</button>`).join('')}</div>` : '';
-    sheet(`<h3 class="sh-t">Период</h3><div class="pp-y" data-pyswipe><button data-py="-1" aria-label="Предыдущий год" ${i > 0 ? '' : 'disabled'}>${ICO.back}</button><b class="num">${y}</b><button data-py="1" aria-label="Следующий год" ${i < years.length - 1 ? '' : 'disabled'}>${ICO.back}</button></div>
-      <div class="pp-m">${grid}</div>${seasons}`);
+    sheet(`<h3 class="sh-t">Месяц · ${y}</h3><div class="pp-m">${grid}</div>${seasons}`);
   }
-  function stepYear(dir) {
-    const real = !isB5() && S.kind !== 'bofp';
-    if (real) { const n = S.py + dir; if (n < 0 || n > 1) return; S.py = n; return periodSheet(); }
-    const years = [...new Set(PER_MONTHS().map(m => +m.slice(0, 4)))]; if (!years.includes(S.py + dir)) return;
-    S.py += dir; periodSheet();
+  // the year picker: years (seasons for leagues); the month stays where it can
+  function yearSheet() {
+    S.sheet = 'year';
+    const seasonal = !isB5() && S.kind !== 'bofp';
+    const items = seasonal ? [['S2425', '2024/25', 'Текущий'], ['S2324', '2023/24', 'Архив']]
+      : [...new Set(PER_MONTHS().map(m => m.slice(0, 4)))].sort().reverse().map(y => [y, y, +y === +CUR.slice(0, 4) ? 'Текущий' : '']);
+    const cur = seasonal ? S.period : String(perYear());
+    sheet(`<h3 class="sh-t">Год</h3><div class="sh-l" role="listbox">${items.map(([k, l, note]) => `<button role="option" data-opt="${k}" aria-selected="${k === cur}"><span>${l}${note ? `<small>${note}</small>` : ''}</span>${k === cur ? ICO.check : ''}</button>`).join('')}</div>`);
   }
   function bidsSheet(key) {
     if (key.startsWith('acl|')) {
@@ -698,10 +697,10 @@
         if (d.ttab === 'cal' && was !== 'cal') { S.rd = {}; render(true); const sc = q('#tnScroll'), el = q('#tn .rd[data-cur]'), tb = q('.tn-tabs'); if (sc && el && tb) sc.scrollTop = Math.max(0, sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - tb.offsetHeight - 8); SNAP.last = sc.scrollTop; return; }
         render(true); return;
       }
-      // a side: tapped again on the summary it adds the other side too (both lit = West and East)
-      if (d.tside) { S.side = S.tab === 'sum' && S.side === d.tside ? 'all' : d.tside; S.pteam = null; return render(true); }
+      if (d.tside) { S.side = d.tside; S.pteam = null; return render(true); }
       if (d.tcolor) { S.color = d.tcolor; S.pteam = null; return render(true); }
-      if (d.dd === 'period') { S.py = null; return periodSheet(); }
+      if (d.dd === 'month') return monthSheet();
+      if (d.dd === 'year') return yearSheet();
       if (d.dd) return dropdown(d.dd);
       if (d.rules != null) return rulesSheet(+d.rules);
       if (d.ropen != null) return window.AR && window.AR.open();
@@ -722,22 +721,20 @@
       if (d.auopen) { S.auOpen = S.auOpen === d.auopen ? null : d.auopen; return render(true); }
     });
     q('#tnSheet').addEventListener('click', e => {
-      const py = e.target.closest('[data-py]'); if (py) return stepYear(+py.dataset.py);
       const ms = e.target.closest('[data-msort]');
       if (ms) { const k = ms.dataset.msort; S.msort = { ...S.msort, k, d: S.msort.k === k ? -S.msort.d : -1 }; return allSheet(S.allK); }
       const o = e.target.closest('[data-opt]'); if (!o) return;
       const v = o.dataset.opt;
       if (S.sheet === 'liga') S.liga = +v;
-      else if (S.sheet === 'period') { if (!isB5() && v !== CUR && v !== 'S2425') { closeSheet(); toast(`${periodName(v)}: архив — заглушка`); return; } S.period = v; }
+      else if (S.sheet === 'month' || S.sheet === 'year') {
+        let next = v;
+        if (S.sheet === 'year' && /^\d{4}$/.test(v)) { const mm = SEASONS[S.period] ? CUR.slice(5) : S.period.slice(5), all = PER_MONTHS().filter(m => m.startsWith(v)); next = all.includes(`${v}-${mm}`) ? `${v}-${mm}` : all.sort().pop(); }
+        if (!isB5() && next !== CUR && next !== 'S2425') { closeSheet(); toast(`${periodName(next)}: архив — заглушка`); return; }
+        S.period = next;
+      }
       else if (S.sheet === 'team') { S.pf = 'team'; S.pteam = v; }
       closeSheet(); render(true);
     });
-    let sx = null, sy = 0;
-    q('#tnSheet').addEventListener('touchstart', e => { sx = S.sheet === 'period' ? e.touches[0].clientX : null; sy = e.touches[0].clientY; }, { passive: true });
-    q('#tnSheet').addEventListener('touchend', e => {
-      if (sx == null) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; sx = null;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) stepYear(dx < 0 ? 1 : -1);
-    }, { passive: true });
     q('#tnScrim').addEventListener('click', closeSheet);
     // the hero never stops half-way: scrolled down a little, it folds away and the tabs reach the top; up, it opens again
     let dir = 0, touching = false, idle = null;
