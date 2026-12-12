@@ -10,7 +10,7 @@
   const plural = (n, one, few, many) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? one : m >= 2 && m <= 4 && (h < 12 || h > 14) ? few : many; };
   const COIN = `<img class="cn" src="${A}buffs/coin.webp" alt="коинов">`;
   // placeholder until the real art arrives: activity token
-  const TKN = '<svg class="tkn" viewBox="0 0 24 24" aria-label="жетонов"><path d="M12 2.5 20.2 7v10L12 21.5 3.8 17V7z" fill="#1FB5A8" stroke="#A8F0E8" stroke-width="1.2"/><path d="M13.2 6 8.5 13h3.2l-1 5 4.8-7.2h-3.3z" fill="#fff"/></svg>';
+  const TKN = `<img class="tkn" src="${A}buffs/coupon.webp" alt="купонов">`; // the coupon (owner's art, 2026-12-12)
   const ICO = {
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v13M6 12l6 6 6-6"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>',
@@ -186,11 +186,10 @@
     let sel = '';
     if (b5) {
       const mine = MINE5().mine;
-      const sides = (sum ? [['all', 'Все']] : []).concat(SIDES);
       const colors = (sum ? [['all', 'Все', 'conic-gradient(#E5484D 0 25%,#3E7BFA 0 50%,#2FB46E 0 75%,#F2C230 0)']] : []).concat(COLORS);
+      const sideBtn = ([k, l]) => `<button class="nv-side" data-tside="${k}" aria-pressed="${S.side === k || S.side === 'all'}" aria-label="${l}"><b>${k[0]}</b>${mine.side === k ? '<i class="me-dot" aria-label="ваша конференция"></i>' : ''}</button>`;
       sel = `<div class="tn-sel">
-        <div class="seg tn-side" role="tablist" aria-label="Конференция">${sides.map(([k, l]) => `<button role="tab" data-tside="${k}" aria-selected="${S.side === k}">${l}${mine.side === k ? '<i class="me-dot" aria-label="ваша конференция"></i>' : ''}</button>`).join('')}</div>
-        <div class="tn-colors" role="radiogroup" aria-label="Цвет альянса">${colors.map(([k, l, c]) => `<button role="radio" data-tcolor="${k}" aria-checked="${S.color === k}" style="--c:${c}"><i></i>${l}${MINE5().color === k ? '<b class="me-dot"></b>' : ''}</button>`).join('')}</div>
+        <div class="tn-nav">${sideBtn(SIDES[0])}<div class="tn-colors" role="radiogroup" aria-label="Цвет альянса">${colors.map(([k, l, c]) => `<button role="radio" data-tcolor="${k}" aria-checked="${S.color === k}" style="--c:${c}">${l === 'Все' ? l : k}${MINE5().color === k ? '<b class="me-dot"></b>' : ''}</button>`).join('')}</div>${sideBtn(SIDES[1])}</div>
         <div class="tn-dd">${aggregated() ? '<span class="dd off">Первые лиги</span>' : `<button class="dd" data-dd="liga" aria-haspopup="listbox">Лига ${S.liga}${ICO.caret}</button>`}</div></div>`;
     }
     // the timeline: a tap on a dot opens what happens there, with a way to the rules
@@ -222,7 +221,7 @@
     const info = {}; // where a team came from
     const direct = [...pick(names, 'acl-direct', 3, null), ME.alliance];
     ['Лига 1 · альянс №3', 'Лига 1 · альянс №5', '2-е место · альянс №1', 'Лига 1 · альянс №4'].forEach((t, i) => { info[direct[i]] = t; });
-    auc.win.forEach(w => { info[w.team] = `аукцион · ${w.amount} жетонов`; });
+    auc.win.forEach(w => { info[w.team] = `аукцион · ${w.amount} купонов`; });
     const auction = new Set(auc.win.map(w => w.team));
     const mk = (id, home, away, date, kickoff, n) => ({ id, comp: 'acl', round: n, home, away, date, kickoff, bofp: true });
     // qualification: one match, the winner goes to the group stage, the loser to the Alliance EL group stage
@@ -297,6 +296,11 @@
     if (S.code === 'acl') return stagePane();
     const rows = standings(leagues()), me = mineTeam();
     const played = rows.some(r => r.mp);
+    if (isB5()) return `<p class="tn-swipe">${ICO.swipe}Листайте влево — победы, ничьи, поражения и xG</p>
+      <div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>О</th><th>Мячи</th><th>В</th><th>Н</th><th>П</th><th>xG</th><th class="fm">Форма</th></tr></thead>
+      <tbody>${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''}"><td class="s p"><span class="pos${played ? zone(i) : ''}">${i + 1}</span></td><td class="s n"><span class="tm">${crest(r.n)}<b>${esc(r.n)}</b></span></td>
+        <td>${r.mp}</td><td class="pts">${r.pts}</td><td>${r.gf}-${r.ga}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${fmt(r.xg, 1)}</td>
+        <td class="fm"><span class="form">${r.form.slice(-5).map(f => `<i class="${f}">${{ w: 'В', d: 'Н', l: 'П' }[f]}</i>`).join('')}</span></td></tr>`).join('')}</tbody></table></div>`;
     return `<p class="tn-swipe">${ICO.swipe}Листайте влево — победы, ничьи, поражения и xG</p>
       <div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>Мячи</th><th>О</th><th>В</th><th>Н</th><th>П</th><th>xG</th><th>xGA</th><th class="fm">Форма</th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''}"><td class="s p"><span class="pos${played ? zone(i) : ''}">${i + 1}</span></td><td class="s n"><span class="tm">${crest(r.n)}<b>${esc(r.n)}</b></span></td>
@@ -322,8 +326,8 @@
     const blocks = [['qual', 'Квалификация', L.qual], ['group', 'Групповой этап', L.gRounds.flatMap(r => r.matches)], ['qf', '1/4 финала', L.qf], ['sf', '1/2 финала', L.sf], ['f', 'Финал', L.fin]];
     return blocks.map(([k, n, ms]) => {
       const key = `acl|${k}`, open = key in S.rd ? S.rd[key] : k === cur, d0 = ms[0].date, d1 = ms[ms.length - 1].date;
-      const s = d1 < TODAY ? 'done' : d0 <= TODAY ? 'today' : 'next', tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Идёт' : 'Скоро';
-      return `<section class="rd ${open ? 'open' : ''} ${s}"><button class="rd-h" data-rd="${key}" aria-expanded="${open}"><span class="nm"><b>${n}</b><small>${d0 === d1 ? dayLong(d0) : `${dayShort(d0)} — ${dayShort(d1)}`}</small></span><span class="tg ${s}">${tag}</span>${I.chevron}</button>
+      const s = d1 < TODAY ? 'done' : d0 <= TODAY ? 'today' : 'next', tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Идёт' : '';
+      return `<section class="rd ${open ? 'open' : ''} ${s}" ${k === cur ? 'data-cur' : ''}><button class="rd-h" data-rd="${key}" aria-expanded="${open}"><span class="nm one"><b>${n}</b><small>· ${d0 === d1 ? dayLong(d0) : `${dayShort(d0)} — ${dayShort(d1)}`}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
         ${open ? `<div class="rd-b">${ms.map(m => matchHTML(m, me, true)).join('')}</div>` : ''}</section>`;
     }).join('');
   }
@@ -340,9 +344,9 @@
       const key = `${S.code}|${S.period}|${i}`, open = key in S.rd ? S.rd[key] : (S.cal === 'mine' || i === (cur < 0 ? rounds.length - 1 : cur));
       const s = state0(r), mineM = me ? r.matches.find(m => m.home === me || m.away === me) : null;
       const ms = S.cal === 'mine' ? r.matches.filter(m => m === mineM) : r.matches;
-      const tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Сегодня' : r.note ? esc(r.note) : 'Скоро';
+      const tag = s === 'done' ? 'Завершён' : s === 'today' ? 'Сегодня' : r.note ? esc(r.note) : '';
       const head = r.stage && (i === 0 || rounds[i - 1].stage !== r.stage) ? `<h3 class="tn-h stg-h">${esc(r.stage)}</h3>` : '';
-      return head + `<section class="rd ${open ? 'open' : ''} ${s}"><button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}"><span class="nm"><b>${esc(r.n)}</b><small>${dayLong(r.date)}</small></span><span class="tg ${s}">${tag}</span>${I.chevron}</button>
+      return head + `<section class="rd ${open ? 'open' : ''} ${s}" ${i === (cur < 0 ? rounds.length - 1 : cur) ? 'data-cur' : ''}><button class="rd-h" data-rd="${esc(key)}" aria-expanded="${open}"><span class="nm one"><b>${esc(r.n)}</b><small>· ${dayLong(r.date)}</small></span>${tag ? `<span class="tg ${s}">${tag}</span>` : ''}${I.chevron}</button>
         ${open ? `<div class="rd-b">${ms.length ? ms.map(m => matchHTML(m, me)).join('') : `<p class="tn-empty sm">${esc(r.note || 'Матчи появятся позже')}</p>`}</div>` : ''}</section>`;
     }).join('');
     return chipsHTML + (body || '<p class="tn-empty">Матчей нет</p>');
@@ -393,23 +397,31 @@
     return { date, bids, win: bids[0], month };
   });
   const bidRow = (b, ok) => `<div class="bid ${ok ? 'win' : ''}"><span class="dt num">${dayShort(b.date)}</span><span class="who">${crest(b.team)}<b>${esc(b.team)}</b><small>· Лига ${b.liga}</small></span><span class="am num">${b.amount}${TKN}</span>${ok ? `<span class="ok">${ICO.check}</span>` : '<span class="ok"></span>'}</div>`;
+  // BIG 5 auction: when the next one runs, last month's winner (unfolds to every bid), then the records
+  const B5_MOST_COUPONS = 505; // the most coupons held by one team across all sides and alliances (owner's figure)
   function teamAuctionB5() {
     const color = S.color, side = S.side, month = SEASONS[S.period] ? CUR : S.period;
-    const cur = month === CUR, a = slotAuction(color, side, month), prevA = slotAuction(color, side, mAdd(month, -1));
-    const end = at(a.date, '23:59'), started = now() >= at(a.date, '00:00');
-    const head = '';
-    const done = A0 => `<div class="au-card"><div class="lg"><span class="lg-l"><img src="${A}${B5(color).img}-logo.webp" alt=""></span><b>BIG 5 · Лига 1</b><button class="bids" data-bids="${color}|${side}|${A0.month}">${A0.bids.length} ${plural(A0.bids.length, 'ставка', 'ставки', 'ставок')}${I.right}</button></div>${bidRow(A0.win, true)}</div>`;
+    const cur = month === CUR, a = slotAuction(color, side, month), prevA = cur ? slotAuction(color, side, mAdd(month, -1)) : a;
+    const start = at(a.date, '00:00'), end = at(a.date, '23:59'), started = now() >= start;
+    const when = d => new Date(d).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).replace(' в ', ', ');
     let body = '';
-    if (cur && !started) body = `<h3 class="tn-h first">Ближайший аукцион <small>${dayLong(a.date)}</small></h3>
-      <div class="au-next"><span class="ic">${I.gavel}</span><div><b>Свободный слот в Первой лиге</b><small>Ставки принимаются в последний день месяца. Шаг ставки — 5 жетонов</small></div><span class="left num" data-left="${at(a.date, '00:00')}">${fmtLeft(at(a.date, '00:00') - now())}</span></div>
-      <h3 class="tn-h">Прошлый аукцион <small>завершён ${Math.round((now() - at(prevA.date, '23:59')) / 864e5)} ${plural(Math.round((now() - at(prevA.date, '23:59')) / 864e5), 'день', 'дня', 'дней')} назад</small></h3>${done(prevA)}`;
-    else body = `<h3 class="tn-h first">Аукцион <small>${mName(month)} · ${end < now() ? 'завершён' : 'идёт'}</small></h3>${done(a)}`;
-    const hist = HISTORY.map(m => slotAuction(color, side, m));
-    const best = hist.reduce((x, y) => y.win.amount > x.win.amount ? y : x);
-    body += `<h3 class="tn-h">Рекорды</h3><p class="tn-cap">Самая высокая ставка за всё время</p>
-      <div class="au-rec"><span class="who">${crest(best.win.team)}<b>${esc(best.win.team)}</b><small>· ${mShort(best.month)}</small></span><span class="big num">${best.win.amount}</span>${TKN}</div>
-      <p class="tn-cap">Победители прошлых аукционов</p><div class="au-list">${hist.slice(0, 6).map(h => `<div class="au-w"><span class="m">${mShort(h.month)}</span><span class="who">${crest(h.win.team)}<b>${esc(h.win.team)}</b><small>· Лига ${h.win.liga}</small></span><button class="bids sm" data-bids="${color}|${side}|${h.month}">${h.bids.length}</button><span class="am num">${h.win.amount}${TKN}</span></div>`).join('')}</div>`;
-    return head + body;
+    if (cur) body += `<div class="au-when"><p>Аукцион начнётся <b>${when(start)}</b></p><p>Аукцион закончится <b>${when(end)}</b></p></div>
+      ${started && end > now() ? `<p class="au-cd">Аукцион идёт · до конца <span class="left num" data-left="${end}">${fmtLeft(end - now())}</span></p>` : !started ? `<p class="au-cd">Аукцион начнётся через <span class="left num" data-left="${start}">${fmtLeft(start - now())}</span></p>` : ''}
+      <div class="au-card"><div class="lg"><span class="lg-l"><img src="${A}${B5(color).img}-logo.webp" alt=""></span><b>BIG 5 · Лига 1</b><span class="nb">${started ? `${a.bids.length} ${plural(a.bids.length, 'ставка', 'ставки', 'ставок')}` : 'Нет заявок'}</span></div>${started ? bidRow(a.win, end < now()) : '<div class="au-free">Доступно</div>'}</div>`;
+    const open = S.auOpen === prevA.month;
+    body += `<h3 class="tn-h">${cur ? 'Победитель прошлого аукциона' : 'Победитель аукциона'} <small>${mName(prevA.month)}</small></h3>
+      <div class="au-card ${open ? 'open' : ''}"><button class="au-win" data-auopen="${prevA.month}" aria-expanded="${open}">${bidRow(prevA.win, true)}<span class="cv">${I.chevron}</span></button>
+        ${open ? `<div class="au-all"><p class="tn-cap">Все ставки · ${prevA.bids.length}</p>${prevA.bids.slice(1).map(x => bidRow(x, false)).join('')}</div>` : ''}
+        <button class="bids au-n" data-bids="${color}|${side}|${prevA.month}">${prevA.bids.length} ${plural(prevA.bids.length, 'ставка', 'ставки', 'ставок')}${I.right}</button></div>`;
+    // records: this alliance and side, then every alliance and side
+    const here = HISTORY.map(m => slotAuction(color, side, m)).reduce((x, y) => y.win.amount > x.win.amount ? y : x);
+    const all = COLORS.flatMap(([c]) => SIDES.flatMap(([sd]) => HISTORY.map(m => ({ c, sd, A0: slotAuction(c, sd, m) })))).reduce((x, y) => y.A0.win.amount > x.A0.win.amount ? y : x);
+    const rich = b5League(COLORS[hash('coupons') % 4][0], SIDES[hash('coupons') % 2][0], 1, CUR).teams[hash('coupons') % 20];
+    const rec = (team, note, amount) => `<div class="au-rec"><span class="who">${crest(team)}<span><b>${esc(team)}</b><small>${note}</small></span></span><span class="big num">${amount}</span>${TKN}</div>`;
+    body += `<h3 class="tn-h">Самая крупная ставка <small>${colorRu(color)} · ${sideRu(side)}</small></h3>${rec(here.win.team, `Лига ${here.win.liga} · ${mShort(here.month)}`, here.win.amount)}
+      <h3 class="tn-h">Самая крупная ставка <small>все альянсы и стороны света</small></h3>${rec(all.A0.win.team, `${colorRu(all.c)} · ${sideRu(all.sd)} · ${mShort(all.A0.month)}`, all.A0.win.amount)}
+      <h3 class="tn-h">Больше всего купонов <small>все альянсы и стороны света</small></h3>${rec(rich, 'на счету команды', B5_MOST_COUPONS)}`;
+    return body;
   }
   // BofP / Alliance cups: places in a stage are sold at an auction (stage flagged `auction`)
   function teamAuctionCup() {
@@ -574,7 +586,7 @@
   function render(keep) {
     const root = q('#tn'), sc = q('#tnScroll'), heroH = sc ? q('.tn-hero').offsetHeight : 0, stuck = sc && sc.scrollTop >= heroH, top = sc ? sc.scrollTop : 0;
     const body = pane(), d = desc();
-    const tokens = S.tab === 'auction' && (isB5() || S.kind === 'bofp') ? `<span class="balance glass num tk" aria-label="Жетоны: ${MY_TOKENS}"><span>${MY_TOKENS}</span>${TKN}</span>` : '';
+    const tokens = S.tab === 'auction' && (isB5() || S.kind === 'bofp') ? `<span class="balance glass num tk" aria-label="Купоны: ${MY_TOKENS}"><span>${MY_TOKENS}</span>${TKN}</span>` : '';
     root.innerHTML = `<div class="tn-bar"><button class="ib" data-tback aria-label="Назад">${ICO.back}</button><span class="ttl"><b>${esc(d.name)}</b></span>
       <span class="tn-bal">${tokens}<span class="balance glass num" aria-label="Баланс: 10 474 725 монет"><span>10,4 М</span><img src="${A}buffs/coin.webp" alt=""></span><button class="icon-btn avatar" data-tprof aria-label="Профиль">${AVATAR}</button></span></div>
       <div class="tn-scroll" id="tnScroll">${hero()}
@@ -681,8 +693,13 @@
       const d = b.dataset;
       if (d.tback != null) return show(false);
       if (d.tprof != null) return toast('Откроется профиль');
-      if (d.ttab) { S.tab = d.ttab; render(true); return; }
-      if (d.tside) { S.side = d.tside; S.pteam = null; return render(true); }
+      if (d.ttab) {
+        const was = S.tab; S.tab = d.ttab;
+        if (d.ttab === 'cal' && was !== 'cal') { S.rd = {}; render(true); const sc = q('#tnScroll'), el = q('#tn .rd[data-cur]'), tb = q('.tn-tabs'); if (sc && el && tb) sc.scrollTop = Math.max(0, sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - tb.offsetHeight - 8); SNAP.last = sc.scrollTop; return; }
+        render(true); return;
+      }
+      // a side: tapped again on the summary it adds the other side too (both lit = West and East)
+      if (d.tside) { S.side = S.tab === 'sum' && S.side === d.tside ? 'all' : d.tside; S.pteam = null; return render(true); }
       if (d.tcolor) { S.color = d.tcolor; S.pteam = null; return render(true); }
       if (d.dd === 'period') { S.py = null; return periodSheet(); }
       if (d.dd) return dropdown(d.dd);
@@ -702,6 +719,7 @@
       if (d.asub) { S.aucSub = d.asub; return render(true); }
       if (d.around) { S.aucRound = +d.around; return render(true); }
       if (d.bids) return bidsSheet(d.bids);
+      if (d.auopen) { S.auOpen = S.auOpen === d.auopen ? null : d.auopen; return render(true); }
     });
     q('#tnSheet').addEventListener('click', e => {
       const py = e.target.closest('[data-py]'); if (py) return stepYear(+py.dataset.py);

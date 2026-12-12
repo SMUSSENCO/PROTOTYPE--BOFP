@@ -478,7 +478,12 @@ async function check(name, fn) {
       assert.match(await page.locator('.tn-hero .tn-per').innerText(), /Ноябрь 2023/);
       await page.locator('.tn-hero .tn-per').click(); await page.waitForTimeout(400);
       await page.locator('#tnSheet [data-py="1"]').click(); await page.locator('#tnSheet [data-opt="2024-08"]').click(); await page.waitForTimeout(300);
-      assert.equal(await page.locator('.tn-side [aria-selected="true"]').innerText(), 'Запад');
+      assert.equal(await page.locator('.tn-nav [data-tside="West"]').getAttribute('aria-pressed'), 'true', 'West is on');
+      assert.equal(await page.locator('.tn-nav [data-tside="East"]').getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('.tn-nav .tn-colors button').count(), 4, 'W · four colours · E in one row');
+      assert.doesNotMatch(await page.locator('.tb thead').innerText(), /xGA/, 'no xGA');
+      const heads = await page.locator('.tb thead th').allInnerTexts();
+      assert.ok(heads.indexOf('О') < heads.indexOf('Мячи'), 'points before goals: ' + heads.join(' '));
       assert.equal(await page.locator('.tn-tb, .tb tbody tr').count(), 20, '20 teams in a league');
       assert.equal(await page.locator('.tb tr.me').count(), 1, 'your team is marked');
       assert.ok(await page.locator('.tn-hero .tl').count(), 'the timeline is in the hero');
@@ -498,6 +503,12 @@ async function check(name, fn) {
       await page.locator('[data-ttab="cal"]').click();
       assert.ok(await page.locator('.rd').count() === 19, '19 rounds in the month');
       assert.match(await page.locator('.rd.open .rd-h').innerText(), /Тур 10[\s\S]*Сегодня/);
+      assert.equal(await page.locator('.rd.open').getAttribute('data-cur'), '', 'the current round is the open one');
+      const rb = await box('.rd.open'), tb2 = await box('.tn-tabs');
+      assert.ok(Math.abs(rb.y - (tb2.y + tb2.height)) < 20, `the calendar lands on the current round: ${rb.y} vs ${tb2.y + tb2.height}`);
+      assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /Скоро/, 'no «Скоро»');
+      const ln = await page.locator('.rd-h .nm').first().evaluate(e => { const b = e.querySelector('b').getBoundingClientRect(), s = e.querySelector('small').getBoundingClientRect(); return Math.abs(b.top - s.top) < 8; });
+      assert.ok(ln, 'round and date on one line');
       await page.locator('.rd-h').first().click();
       assert.ok(await page.locator('.rd.open').count() === 2, 'rounds fold and unfold');
       // every match is two lines: home above away, the score on the right
@@ -509,18 +520,21 @@ async function check(name, fn) {
       assert.equal(await page.locator('.tb tbody tr').count(), 5);
       assert.match(await page.locator('.tb tbody').innerText(), /Юрий Смусенко\s*Вы/);
       await page.locator('[data-ttab="auction"]').click();
-      assert.match(await page.locator('.tn-pane').innerText(), /Ближайший аукцион[\s\S]*Прошлый аукцион[\s\S]*Рекорды/);
+      assert.match(await page.locator('.tn-pane').innerText(), /Аукцион начнётся[\s\S]*Аукцион закончится[\s\S]*Победитель прошлого аукциона[\s\S]*Самая крупная ставка[\s\S]*Самая крупная ставка[\s\S]*все альянсы[\s\S]*Больше всего купонов[\s\S]*505/);
+      assert.ok(await page.locator('.tn-pane img.tkn[src*="coupon"]').count() > 0, 'the coupon icon');
+      await page.locator('[data-auopen]').click();
+      assert.ok(await page.locator('.au-all .bid').count() > 5, 'the winner unfolds to every bid');
       assert.equal(await page.locator('.tn-pane .au-h').count(), 0, 'no duplicate auction header');
       assert.match(await page.locator('.tn-bar .balance.tk').innerText(), /129/, 'tokens by the coins on the auction');
       await page.locator('.tn-pane [data-bids]').first().click(); await page.waitForTimeout(400);
       assert.match(await page.locator('#tnSheet').innerText(), /Выигравшая ставка[\s\S]*Перебитые ставки/);
       await page.keyboard.press('Escape'); await page.waitForTimeout(300);
       await page.locator('[data-ttab="sum"]').click();
-      await page.locator('[data-tside="all"]').evaluate(e => e.click()); await page.locator('[data-tcolor="all"]').evaluate(e => e.click());
+      await page.locator('[data-tside="West"]').evaluate(e => e.click()); await page.locator('[data-tcolor="all"]').evaluate(e => e.click());
       assert.equal(await page.locator('.tn-tops .top-c').count(), 8, '8 champions and 8 best players in the overall summary');
       assert.match(await page.locator('.tn-pane').innerText(), /Наибольшее число титулов[\s\S]*Лучшие бомбардиры[\s\S]*Лучшие ассистенты[\s\S]*Гол \+ пас[\s\S]*средняя оценка[\s\S]*зарплаты/i);
       await page.locator('[data-ttab="table"]').click();
-      assert.notEqual(await page.locator('.tn-side [aria-selected="true"]').innerText(), 'Все', 'the overall view is for the summary only');
+      assert.equal(await page.locator('.tn-nav [aria-pressed="true"]').count(), 1, 'the overall view is for the summary only');
       // Alliance CL: stages instead of one table, auction places marked, losers drop to the Alliance EL
       await page.evaluate(() => TN.open({ kind: 'bofp', code: 'acl' })); await page.waitForTimeout(200);
       assert.deepEqual(await page.locator('.tn-chips.stg button').allInnerTexts(), ['Квалификация', 'Групповой этап', 'Плей-офф']);
