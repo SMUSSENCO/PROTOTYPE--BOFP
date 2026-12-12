@@ -93,8 +93,12 @@
     const c = confOf(k);
     return `<span class="ar-emb ${cls}" style="--c1:${c.c1};--c2:${c.c2}" aria-hidden="true">${c.short}</span>`;
   };
-  const dot = a => `<i class="ar-dot" style="background:${a.color}"></i>`;
-  const av = t => `<img class="ar-av" src="${esc(t.img)}" alt="" loading="lazy">`;
+  // an alliance is shown by its conference letters in the alliance colour: «W» in blue = Western Blue
+  const CODE = { n: 'N', ne: 'NE', e: 'E', se: 'SE', s: 'S', sw: 'SW', w: 'W', nw: 'NW' };
+  const tag = a => `<b class="ar-tag" style="color:${a.color}" title="${esc(a.name)}">${CODE[a.conf]}</b>`;
+  const dot = tag;
+  // a team's avatar; with a team of ours, its alliance letters sit in the cut-off bottom-left corner
+  const av = (t, badge = true) => `<span class="ar-avw"><img class="ar-av" src="${esc(t.img)}" alt="" loading="lazy">${badge && t.al ? `<b class="ar-badge" style="color:${t.al.color}">${CODE[t.al.conf]}</b>` : ''}</span>`;
   const confName = k => k === 'all' ? 'Все конференции' : `${confOf(k).ru} конференция`;
 
   /* ---------- screens ---------- */
@@ -118,7 +122,7 @@
   // Альянсы: as in the app — РО and months on the left, «swipe left» for teams / auction / next month's representatives
   function alliancesTab() {
     const m3 = months3(), list = inConf().slice().sort((a, b) => ro(b) - ro(a));
-    const rows = list.map((a, i) => `<tr data-aral="${a.id}"><td class="st n">${i + 1}</td><td class="st nm">${dot(a)}<span>${esc(a.name)}</span>${S.conf === 'all' ? emblem(a.conf, 'sm') : ''}</td>
+    const rows = list.map((a, i) => `<tr data-aral="${a.id}"><td class="st n">${i + 1}</td><td class="st nm">${tag(a)}<span>${esc(a.name)}</span></td>
       <td class="st ro"><b>${fmt3(ro(a))}</b></td>${m3.map(m => `<td>${fmt3(a.month[m].rating)}</td>`).join('')}
       <td>${a.month[S.month].played}/${a.teams.length}</td><td>${a.auction}</td>${a.reps.map(r => `<td>${r ?? '-'}</td>`).join('')}</tr>`).join('');
     return `<p class="ar-hint">‹‹ Проведите влево для детализации</p><div class="ar-hs"><table class="ar-t al">
@@ -142,10 +146,10 @@
     const ranked = alls.flatMap(a => a.teams).sort((a, b) => teamTotal(b) - teamTotal(a));
     const place = new Map(ranked.map((t, i) => [t.id, i + 1]));
     const teams = sel.flatMap(a => a.teams).sort((a, b) => teamTotal(b) - teamTotal(a));
-    const rows = teams.map(t => `<tr data-arteam="${t.id}"><td class="n">${place.get(t.id)}</td><td class="nm">${av(t)}<span>${esc(t.name)}</span>${S.al === 'all' ? `<i class="ar-dot sm" style="background:${t.al.color}"></i>` : ''}</td>
+    const rows = teams.map(t => `<tr data-arteam="${t.id}"><td class="st n">${place.get(t.id)}</td><td class="st nm">${av(t)}<span>${esc(t.name)}</span></td>
       <td class="o"><b>${fmt(teamTotal(t))}</b></td>${m3.map(m => `<td>${t.months[m] ? fmt(t.months[m].pts) : '-'}</td>`).join('')}</tr>`).join('');
-    return `<div class="ar-chips">${chips.map(([k, l, hex]) => `<button class="ar-chip ${S.al === k ? 'on' : ''}" data-aral2="${k}">${hex ? `<i class="ar-dot" style="background:${hex}"></i>` : ''}${esc(l)}</button>`).join('')}</div>
-      <table class="ar-t rt"><thead><tr><th class="n">#</th><th class="nm">Название</th><th class="o">О</th>${m3.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>`;
+    return `<div class="ar-chips">${chips.map(([k, l, hex]) => `<button class="ar-chip ${S.al === k ? 'on' : ''}" data-aral2="${k}">${hex ? (k.startsWith('col:') ? `<i class="ar-dot" style="background:${hex}"></i>` : tag(alls.find(a => a.id === k))) : ''}${esc(l)}</button>`).join('')}</div>
+      <div class="ar-hs"><table class="ar-t rt"><thead><tr><th class="st n">#</th><th class="st nm">Название</th><th class="o">О</th>${m3.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   }
   // Команды: each alliance's teams in the chosen month (no «Т» column)
   function teamsTab() {
@@ -153,7 +157,7 @@
     return inConf().slice().sort((a, b) => ro(b) - ro(a)).map(a => {
       const ts = a.teams.slice().sort((x, y) => (y.months[m] ? y.months[m].pts : -1) - (x.months[m] ? x.months[m].pts : -1));
       const sum = a.month[m].sum, open = S.expand[a.id];
-      return `<div class="ar-grp"><div class="ar-gh" style="--c:${a.color}">${dot(a)}<b>${esc(a.name)}</b>${S.conf === 'all' ? emblem(a.conf, 'sm') : ''}</div>
+      return `<div class="ar-grp"><div class="ar-gh" style="--c:${a.color}">${tag(a)}<b>${esc(a.name)}</b></div>
         <div class="ar-gs"><span>Команды</span><span>Очки: ${fmt(sum)}</span></div>
         <table class="ar-t tm"><thead><tr><th class="n">#</th><th class="nm">Название</th><th>М</th><th>О</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
         ${ts.map((t, i) => { const r = t.months[m]; return `<tr data-arteam="${t.id}"><td class="n">${i + 1}</td><td class="nm">${av(t)}<span>${esc(t.name)}</span></td>
@@ -170,15 +174,16 @@
     const card = mm => `<button class="ar-mc ${mm === m ? 'on' : ''}" data-artm="${mm}"><b>${mm}</b><small>${t.months[mm] ? `${fmt(t.months[mm].pts)} очк.` : 'Не играл'}</small></button>`;
     const dd = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
     const match = x => {
-      const me = `<span class="tm">${av(t)}<span>${esc(t.name)}</span></span>`, op = `<span class="tm">${av(x.opp)}<span>${esc(x.opp.name)}</span></span>`;
-      const [a, b, ga, gb] = x.home ? [me, op, x.gf, x.ga] : [op, me, x.ga, x.gf];
-      return `<div class="ar-match ${x.win ? 'w' : x.draw ? 'd' : 'l'}"><div class="mi"><div class="mh"><span class="tme">${x.time}</span><span>${dd(x.date)}</span><b>${esc(x.stage)}</b></div>
-        <div class="row">${a}<b class="sc">${ga}</b></div><div class="row">${b}<b class="sc">${gb}</b></div>${x.extra ? '<i class="ap">AP</i>' : ''}</div>
-        <div class="pts"><b>${fmt(x.pts)}</b><small>PTS</small></div></div>`;
+      const res = x.win ? 'w' : x.draw ? 'd' : 'l';
+      const row = (nm, img, g, mine) => `<div class="row ${mine ? 'me' : ''}"><img class="ar-av sm" src="${esc(img)}" alt="" loading="lazy"><span>${esc(nm)}</span><b>${g}</b></div>`;
+      const me = row(t.name, t.img, x.gf, true), op = row(x.opp.name, x.opp.img, x.ga, false);
+      return `<div class="ar-match ${res}"><div class="mi"><div class="mh">${dd(x.date)}, ${x.time} · ${esc(x.stage)}${x.extra ? ' · доп. время' : ''}</div>${x.home ? me + op : op + me}</div>
+        <div class="pts"><b>+${fmt(x.pts)}</b></div></div>`;
     };
     const tour = r ? TOURS.find(([k]) => k === r.tour) : null;
     return `${head('Детализация очков', esc(t.al.name), false)}<div class="ar-scroll">
-      <div class="ar-th">${av(t)}<div><b>${esc(t.name)}</b><span class="tot"><b>${fmt(r ? r.pts : 0)}</b> PTS = ${fmt(r ? r.mp : 0)} матчи + ${fmt(r ? r.bonus : 0)} бонус</span></div>${emblem(t.al.conf)}</div>
+      <div class="ar-th">${av(t)}<div><b>${esc(t.name)}</b><span class="tot">${tag(t.al)} ${esc(t.al.name)}</span></div></div>
+      <div class="ar-sum"><b>${fmt(r ? r.pts : 0)}</b> очк. = ${fmt(r ? r.mp : 0)} за матчи + ${fmt(r ? r.bonus : 0)} бонус</div>
       <div class="ar-mcs">${m3.map(card).join('')}</div>
       ${r ? `<div class="ar-tour"><b>${tour[1]} ${m}</b><span>${fmt(r.mp)} PTS</span></div>${r.matches.map(match).join('')}<div class="ar-bonus"><span>Бонус за месяц</span><b>${fmt(r.bonus)} PTS</b></div>`
         : `<p class="ar-empty">В ${m} команда не играла</p>`}</div>`;
