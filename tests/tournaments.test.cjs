@@ -649,6 +649,8 @@ async function check(name, fn) {
       assert.equal(await page.locator('#ar .ar-chip').count(), 5, '«Все» + 4 alliances');
       await page.locator('#ar .ar-chip').nth(1).click();
       assert.ok(await page.locator('#ar .ar-t.rt tbody tr').count() >= 7);
+      assert.equal(await page.locator('#ar .ar-hs .ar-t.rt').count(), 1, 'the rating table scrolls sideways inside its own box');
+      assert.equal(await page.locator('#ar .ar-dot.sm').count(), 0, 'no colour dots after names: letters on the avatars');
       // a swipe goes round the compass: Восточная → Юго-восточная
       await page.evaluate(() => { const el = document.querySelector('#ar .ar-conf'), r = el.getBoundingClientRect(), t = x => new Touch({ identifier: 1, target: el, clientX: x, clientY: r.top + 10 });
         el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(300)] })); el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [t(150)] })); });
@@ -661,7 +663,8 @@ async function check(name, fn) {
       await page.locator('#ar .ar-t.tm tbody tr').first().click();
       assert.match(await page.locator('#ar .ar-ttl').innerText(), /Детализация очков/);
       assert.equal(await page.locator('#ar .ar-mc').count(), 3);
-      assert.match(await page.locator('#ar .ar-th .tot').innerText(), /PTS = [\d,]+ матчи \+ [\d,]+ бонус/);
+      assert.match(await page.locator('#ar .ar-sum').innerText(), /очк\. = [\d,]+ за матчи \+ [\d,]+ бонус/);
+      assert.ok(await page.locator('#ar .ar-th .ar-badge').count() === 1, 'the alliance letters sit on the avatar');
       await page.locator('#ar [data-arback]').click(); await page.locator('#ar [data-arback]').click();
       assert.equal(await page.locator('#ar').isVisible(), false, 'back closes the screen');
     });
