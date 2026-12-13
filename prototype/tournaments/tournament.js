@@ -532,7 +532,7 @@
 
   /* ---------- players ---------- */
   const PCOLS = [['mp', 'И'], ['g', 'Г'], ['a', 'П'], ['ga', 'Г+П'], ['avg', 'Оценка'], ['sal', 'Зарплата']];
-  const pval = (p, k) => k === 'avg' ? (p.mp ? fmt(p.avg, 2) : '—') : k === 'base' || k === 'sal' ? fmtK(p[k]) : p[k];
+  const pval = (p, k) => k === 'avg' ? ratingBadge(p.mp ? p.avg : 0, true) : k === 'base' || k === 'sal' ? fmtK(p[k]) : p[k];
   function playersTable(list, opts = {}) {
     const { cols = PCOLS, sortable = true, limit = 50, key = 'pl', pin = true } = opts;
     const shown = S.more.has(key) ? list : list.slice(0, limit);

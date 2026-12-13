@@ -7,6 +7,13 @@
 - Inside a round, finished matches come first, then live, then upcoming. Your own match is never lifted to the top.
 - Calendar dates are short: «27.08», never «27 августа».
 
+## Style
+- Minimal: thin lines, outlined icons, light outlined buttons, one accent colour. Nothing heavy or boxy.
+- A player's rating always sits on a coloured plate, as in Score Clash (`ratingBadge`, colours from `ratingColor`).
+
+## News
+- Stories are round, without captions; each is a poster (made in Magnific, `assets/stories/`) with live content on top and one button at the bottom.
+
 ## Tables
 - Every league table has one structure: И, О, Мячи, then В, Н, П (and xG, Форма where shown).
 - The position and the team logo are always fixed (sticky) and close together.
