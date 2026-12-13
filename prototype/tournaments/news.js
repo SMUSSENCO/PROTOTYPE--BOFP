@@ -51,13 +51,21 @@
     { id: 'lad', f: 'me', ic: `<span class="nw-ic">${ICO.ladder}<i class="bad ok">${ICO.check}</i></span>`, t: 'Лесенка · купон достиг 10-го уровня', s: `<span class="nw-okc">${ICO.check}</span>AC Milan забьёт больше 2,5 гола`, cta: ['Открыть', 'toast:Откроется купон лесенки'] },
   ];
   // today: a match with its goals, assists and ratings; a friend's 100th goal; your place in the alliance squad; dividends
-  const MATCH = { comp: 'АПЛ · 17-й тур', home: 'Ливерпуль', away: 'Челси', sc: [2, 1], avg: [7.2, 6.4],
-    ev: [{ m: "23'", side: 0, g: 'Мохамед Салах', a: 'Алексис Макаллистер', r: 8.6 }, { m: "51'", side: 1, g: 'Коул Палмер', a: 'Энцо Фернандес', r: 7.4 }, { m: "78'", side: 0, g: 'Дарвин Нуньес', a: 'Мохамед Салах', r: 7.8 }] };
+  // our tournaments, our teams, our players: the scorer and, when there was one, the assistant; no minutes (owner 2026-12-13)
+  const EV = { g: `<img class="nw-evi" src="${A}icons/goal.png" alt="Гол">`, a: `<img class="nw-evi" src="${A}icons/assist.png" alt="Передача">` };
+  const MATCHES = [
+    { comp: 'BofP Champions League · 4-й квал. раунд', home: 'TOMSK', away: 'Стратегический запас', sc: [3, 1],
+      ev: [{ side: 0, g: 'Дмитрий Орлов', a: 'Арман Сейткали', r: 8.4 }, { side: 0, g: 'Арман Сейткали', a: 'Олег Миронов', r: 7.9 }, { side: 1, g: 'Ерлан Ахметов', r: 7.1 }, { side: 0, g: 'Олег Миронов', r: 7.6 }] },
+    { comp: 'Green BIG 5 · Лига 2 · 10-й тур', home: 'Ұлы жүз', away: 'Жили-Были', sc: [2, 1],
+      ev: [{ side: 0, g: 'Юрий Смусенко', a: 'Тимур Юсупов', r: 8.1 }, { side: 1, g: 'Мира Ветрова', a: 'Катя Ли', r: 7.3 }, { side: 0, g: 'Тимур Юсупов', r: 7.5 }] },
+  ];
+  const matchCard = M => `<div class="nw-match" data-go="toast:Экран матча появится позже"><div class="nw-mh"><span>${esc(M.comp)}</span><span>Завершён</span></div>
+      <div class="m done nw-m"><span class="m-time"></span><div class="m-teams"><div class="m-team ${M.sc[0] < M.sc[1] ? 'lose' : ''}">${crest(M.home)}<span class="nm">${esc(M.home)}</span></div><div class="m-team ${M.sc[1] < M.sc[0] ? 'lose' : ''}">${crest(M.away)}<span class="nm">${esc(M.away)}</span></div></div>
+      <div class="m-sc num done"><span class="${M.sc[0] < M.sc[1] ? 'lose' : ''}">${M.sc[0]}</span><span class="${M.sc[1] < M.sc[0] ? 'lose' : ''}">${M.sc[1]}</span></div></div>
+      <div class="nw-ev">${M.ev.map(e => `<div class="nw-evr"><span class="sd">${crest(e.side ? M.away : M.home)}</span><span class="who"><b>${EV.g}${esc(e.g)}${e.g === 'Юрий Смусенко' ? ' <em>Вы</em>' : ''}</b>${e.a ? `<small>${EV.a}${esc(e.a)}</small>` : ''}</span>${ratingBadge(e.r, true)}</div>`).join('')}</div></div>`;
   const TODAY_FEED = [
-    { id: 'match', f: 'tour', html: () => `<div class="nw-match" data-go="toast:Откроется экран матча"><div class="nw-mh"><span>${esc(MATCH.comp)}</span><span>Завершён</span></div>
-      <div class="m done nw-m"><span class="m-time"></span><div class="m-teams"><div class="m-team">${crest(MATCH.home)}<span class="nm">${esc(MATCH.home)}</span>${ratingBadge(MATCH.avg[0], true)}</div><div class="m-team lose">${crest(MATCH.away)}<span class="nm">${esc(MATCH.away)}</span>${ratingBadge(MATCH.avg[1], true)}</div></div>
-      <div class="m-sc num done"><span>${MATCH.sc[0]}</span><span class="lose">${MATCH.sc[1]}</span></div></div>
-      <div class="nw-ev">${MATCH.ev.map(e => `<div class="nw-evr"><span class="mn num">${e.m}</span><span class="who"><b>${ICO.ball}${esc(e.g)}</b><small>${ICO.boot}${esc(e.a)}</small></span><span class="sd">${crest(e.side ? MATCH.away : MATCH.home)}</span>${ratingBadge(e.r, true)}</div>`).join('')}</div></div>` },
+    { id: 'match1', f: 'tour', html: () => matchCard(MATCHES[0]) },
+    { id: 'match2', f: 'me', html: () => matchCard(MATCHES[1]) },
     { id: 'goal', f: 'fr', html: () => `<div class="nw-row"><img class="nw-av" src="${A}teams/t07.webp" alt=""><div class="nw-tx"><b>Ваш друг Мира Ветрова</b><small>забила свой 100-й гол</small></div><span class="nw-hundred num">100</span></div>` },
     { id: 'sq', f: 'al', html: () => `<div class="nw-row" data-go="pr"><span class="nw-ic">${ICO.flag}</span><div class="nw-tx"><b>Сборная альянса</b><small>Ваша позиция <b class="num">24</b> · до фиксации <span class="num nw-cd" data-fix="${FIX}">${left(FIX - Date.now())}</span></small></div><button class="nw-cta" data-go="pr">Рейтинг</button></div>` },
     { id: 'div', f: 'me', html: () => `<div class="nw-row" data-go="wallet"><span class="nw-ic">${ICO.chart}</span><div class="nw-tx"><b>Акции</b><small>У вас есть незавершённые задания для получения дивидендов</small></div><button class="nw-cta" data-go="wallet">Задания</button></div>` },

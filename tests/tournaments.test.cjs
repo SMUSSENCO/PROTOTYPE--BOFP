@@ -720,7 +720,12 @@ async function check(name, fn) {
       assert.match(await page.locator('#news .nw-act').first().innerText(), /Liverpool[\s\S]*вне состава/);
       assert.ok(await page.locator('#news .nw-act .bad.x').count(), 'a cross by the club logo');
       assert.match(await page.locator('#news .nw-act').nth(2).innerText(), /SUPEREXPRESS V\/355[\s\S]*30 500 000[\s\S]*Играть/);
-      assert.equal(await page.locator('#news .nw-m .m-team').count(), 2, 'the match in two lines');
+      assert.equal(await page.locator('#news .nw-match').count(), 2, 'two of our matches today');
+      assert.equal(await page.locator('#news .nw-m .m-team').count(), 4, 'each match in two lines');
+      assert.match(await page.locator('#news .nw-match').first().innerText(), /TOMSK[\s\S]*Стратегический запас/, 'our teams, our tournament');
+      assert.equal(await page.locator('#news .nw-m .rt-badge').count(), 0, "no team's average rating");
+      assert.doesNotMatch(await page.locator('#news .nw-ev').first().innerText(), /\d+'/, 'no goal minutes');
+      assert.equal(await page.locator('#news .nw-match').first().locator('.nw-evi[alt="Передача"]').count(), 2, '3 goals of TOMSK, 2 assists');
       assert.ok(await page.locator('#news .nw-ev .rt-badge').count() >= 3, 'scorers with ratings on plates');
       assert.match(await page.locator('#news .nw-feed').innerText(), /100-й гол[\s\S]*Ваша позиция 24[\s\S]*до фиксации[\s\S]*дивидендов/);
       await page.locator('#news [data-story="sched"]').click(); await page.waitForTimeout(200);
