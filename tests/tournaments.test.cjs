@@ -705,6 +705,36 @@ async function check(name, fn) {
       assert.equal(await page.locator('#stocks').isVisible(), false);
     });
 
+    await check(`[${tag}] news: stories with one action, the feed of what to do, filters, a dot on the tab`, async () => {
+      await page.evaluate(() => { try { localStorage.removeItem('bofp-news'); } catch (e) {} });
+      await page.locator('[data-tab="news"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#news').isVisible(), true, 'the news tab opens its screen');
+      assert.equal(await page.locator('[data-tab="news"]').getAttribute('aria-current'), 'page');
+      assert.ok(await page.locator('#news .me-bar .balance').count(), 'coins and avatar top right');
+      assert.ok(await page.locator('#news .nw-st').count() >= 6, 'stories on top');
+      assert.equal(await page.locator('#news .nw-c.nw-act').count(), 3, 'what needs your action is pinned first');
+      assert.equal(await page.locator('#news .nw-m .m-team').count(), 2, 'a match in two lines');
+      await page.locator('#news [data-story="acl"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#nwStory').isVisible(), true, 'a story opens');
+      assert.match(await page.locator('#nwStory .nw-scta').innerText(), /Перейти в турнир/, 'one bright action at the bottom');
+      assert.equal(await page.locator('#nwStory .nw-bars i').count(), 2, 'a progress bar per slide');
+      await page.locator('#nwStory .nw-r').click(); await page.waitForTimeout(100);
+      assert.equal(await page.locator('#nwStory .nw-bars i.nw-full').count(), 1, 'a tap on the right goes on');
+      await page.locator('#nwStory .nw-scta').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#tn').isVisible(), true, 'the action leads to the tournament');
+      assert.match(await page.locator('.tn-hero h1').innerText(), /Alliance Champions League/);
+      await page.locator('#tn [data-tback]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#news .nw-st').last().getAttribute('data-story'), 'acl', 'a seen story moves to the end');
+      await page.locator('#news [data-nf="fr"]').click();
+      assert.equal(await page.locator('#news .nw-c.nw-act').count(), 0, 'filters: friends only');
+      assert.ok(await page.locator('#news .nw-c.fr').count() >= 2);
+      await page.locator('#news [data-nf="all"]').click();
+      await page.locator('#news [data-tip]').click();
+      assert.equal(await page.locator('#news [data-tip]').count(), 0, '«Понятно» removes the tip');
+      await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#news').isVisible(), false, 'another tab leaves the news');
+    });
+
     await check(`[${tag}] player rating and tennis rating: from «Все турниры»; detail by a swipe, the coefficient, two filter rows`, async () => {
       await page.locator('#catalogBtn').click(); await page.waitForTimeout(400);
       await page.locator('#drawer [data-rank]', { hasText: 'Рейтинг игроков' }).click(); await page.waitForTimeout(300);
