@@ -824,6 +824,22 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .prs{padding:0 6px;border-radius:16px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 /* bracket pairs: the same rows as the calendar (owner 2026-12-12) */
 .prs .m{padding-left:4px}.prs .m.me{margin:4px 0}
+/* knock-out pager: rounds side by side, swiped; brackets merge two entries into the next round (owner 2026-12-13) */
+.bk-scroll{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:0 calc(var(--gutter) * -1)}
+.bk-scroll::-webkit-scrollbar{display:none}
+.bk-page{flex:0 0 100%;scroll-snap-align:start;padding:0 var(--gutter);box-sizing:border-box}
+.bk-g{position:relative;display:flex;align-items:stretch;padding:6px 0}
+.bk-ms{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding-right:30px}
+.bk-slot{display:flex;align-items:center}.bk-slot>*{width:100%}
+.bk-g .bk-slot{min-height:0}
+.bk-card{border-radius:14px;background:var(--fill-1);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.bk-card .m{border-top:0;padding-left:4px}.bk-card .m.me{margin:0}
+.bk-card.solo{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line-2);border:0;outline:1px dashed var(--line-2);outline-offset:-1px}
+.bk-card.solo .m{min-height:46px}
+.bk-line{position:absolute;right:16px;width:10px;border:1.5px solid var(--line-2);border-left:0;border-radius:0 6px 6px 0}
+.bk-line::after{content:"";position:absolute;left:100%;top:50%;width:6px;border-top:1.5px solid var(--line-2)}
+.bk-arrow{position:absolute;right:-6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:900;line-height:1;color:var(--accent);background:var(--surface);box-shadow:inset 0 0 0 1px var(--line-2)}
+.bk-arrow:active{transform:translateY(-50%) scale(.88)}
 /* two-match pairs: the first match's score and the second's side by side */
 .m-scs{display:flex;align-items:center;gap:0;padding-right:6px}
 .m-scs .m-sc{padding:10px 6px}
@@ -1415,7 +1431,8 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .rtg-h{min-height:36px;padding:0 4px;font-size:12px;font-weight:800;color:var(--text-3);border-bottom:1px solid var(--line)}.rtg-h span:last-child{text-align:right}
 .rtg-r{position:relative;min-height:48px;padding:0 4px;border-bottom:1px solid var(--line);cursor:pointer}
 .rtg-r.in::before{content:"";position:absolute;left:-8px;top:0;bottom:0;width:3px;background:#3FB950}
-.rtg-r .p{color:var(--text-3);font-weight:700}.rtg-r .p .tg-auc{transform:scale(.85)}
+.rtg-r .p{color:var(--text-3);font-weight:700}
+.rtg-r .bid-ico{width:22px;height:22px;color:#3FB950;vertical-align:middle}.rtg-r .p .tg-auc{transform:scale(.85)}
 .rtg-r .who{display:flex;align-items:center;gap:8px;min-width:0}.rtg-r .who b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rtg-r .who em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--accent-ink);background:var(--accent);padding:1px 5px;border-radius:5px;margin-left:4px}
 .rtg-r .pt{font-weight:800}

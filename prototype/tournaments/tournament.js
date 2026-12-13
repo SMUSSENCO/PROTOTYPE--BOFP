@@ -352,8 +352,13 @@
       return chips + `<div class="tb"><table><thead><tr><th class="s p">#</th><th class="s n">Команда</th><th>И</th><th>О</th><th>Мячи</th><th>В</th><th>Н</th><th>П</th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr class="${r.n === me ? 'me' : ''} ${isPh(r.n) ? 'ph' : ''}"><td class="s p">${i + 1}</td><td class="s n"><span class="tm">${tcrest(r.n)}<b>${esc(r.n)}</b></span></td><td>${r.mp}</td><td class="pts">${r.pts}</td><td>${r.gf}-${r.ga}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td></tr>`).join('')}</tbody></table></div>`;
     }
-    const list = { qf: L.qf, sf: L.sf, f: L.fin }[sub];
-    return chips + subChips + `<div class="prs">${list.map(m => pairCard(m)).join('')}</div>`;
+    // a real knock-out: rounds swipe sideways, two pairs merge into the next round's one (as in the Battle of Predictions app)
+    const card = m => `<div class="bk-card">${pairCard(m)}</div>`;
+    return chips + bracketPager([
+      { key: 'qf', label: '1/4 финала', groups: [[card(L.qf[0]), card(L.qf[1])], [card(L.qf[2]), card(L.qf[3])]] },
+      { key: 'sf', label: '1/2 финала', groups: [[card(L.sf[0]), card(L.sf[1])]] },
+      { key: 'f', label: 'Финал', items: [card(L.fin[0])] },
+    ], sub);
   }
   // a two-match pair: two lines, the first match's score and the second's side by side
   function legsCard(p) {
@@ -379,7 +384,62 @@
     const curSub = stg === 'qual' ? String((L.qual.find(r => TODAY <= r.st.t) || L.qual[L.qual.length - 1]).n) : subs[0][0];
     const sub = subs.some(x => x[0] === S.stgSub) ? S.stgSub : curSub, R = subs.find(x => x[0] === sub)[2];
     const subChips = `<div class="tn-chips sub">${subs.map(([k, l]) => `<button class="chip2 sm" data-stgsub="${k}" aria-selected="${sub === k}">${l}</button>`).join('')}</div>`;
+    if (stg === 'po') {
+      const P = Object.fromEntries(L.po.map(r => [r.r, r])), card = p => `<div class="bk-card">${legsCard(p)}</div>`;
+      const solo = n => `<div class="bk-card solo"><div class="m pr"><span class="m-time"></span><div class="m-teams"><div class="m-team ph">${tcrest(n)}<span class="nm">${esc(n)}</span></div></div></div></div>`;
+      const pairs2 = r => { const ps = P[r].pairs, out = []; for (let i = 0; i < ps.length; i += 2) out.push([card(ps[i]), card(ps[i + 1])]); return out; };
+      return chips + bracketPager([
+        // 1/16: the winner of each pair meets a seeded club in 1/8 — pair + that club, in 1/8 order
+        { key: '1/16', label: '1/16', groups: P['1/8'].pairs.map((p8, i) => [card(P['1/16'].pairs[7 - i]), solo(p8.a)]) },
+        { key: '1/8', label: '1/8', groups: pairs2('1/8') },
+        { key: '1/4', label: '1/4', groups: pairs2('1/4') },
+        { key: '1/2', label: '1/2', groups: pairs2('1/2') },
+        { key: 'Финал', label: 'Финал', items: [card(P['Финал'].pairs[0])] },
+      ], sub);
+    }
     return chips + subChips + `<div class="prs">${R.pairs.map(legsCard).join('')}</div>`;
+  }
+  /* ---------- the knock-out pager: rounds side by side, swiped; the next round stands where the arrows point and
+     tightens at the end of the swipe (the mechanism of the Battle of Predictions app, clWireRoundsScroll / _clScrollLayout) ---------- */
+  function bracketPager(rounds, cur) {
+    const k0 = Math.max(0, rounds.findIndex(r => r.key === cur));
+    const tabs = `<div class="tn-chips sub bk-tabs">${rounds.map((r, k) => `<button class="chip2 sm" data-bkgo="${k}" aria-selected="${k === k0}">${esc(r.label)}</button>`).join('')}</div>`;
+    const slot = (x, k) => k ? `<div class="bk-slot">${x}</div>` : x;
+    const page = (r, k) => `<div class="bk-page" data-key="${esc(r.key)}">${r.groups
+      ? r.groups.map(g => `<div class="bk-g"><div class="bk-ms">${g.map(x => slot(x, k)).join('')}</div><span class="bk-line" aria-hidden="true"></span><button class="bk-arrow" data-bkgo="${k + 1}" aria-label="К следующему раунду">›</button></div>`).join('')
+      : r.items.map(x => slot(x, k)).join('')}</div>`;
+    return tabs + `<div class="bk-scroll" data-start="${k0}">${rounds.map(page).join('')}</div>`;
+  }
+  function bkInit() {
+    const sc = q('#tn .bk-scroll'); if (!sc) return;
+    const pages = [...sc.querySelectorAll('.bk-page')];
+    // the brackets: from the middle of the first entry to the middle of the second
+    pages.forEach(pg => pg.querySelectorAll('.bk-g').forEach(g => {
+      const ms = g.querySelector('.bk-ms').children, line = g.querySelector('.bk-line'); if (ms.length < 2) return;
+      const gb = g.getBoundingClientRect(), c = el => { const b = el.getBoundingClientRect(); return b.top + b.height / 2 - gb.top; };
+      const y1 = c(ms[0]), y2 = c(ms[ms.length - 1]);
+      line.style.top = y1 + 'px'; line.style.height = (y2 - y1) + 'px';
+    }));
+    // each slot of round k: its height in round k-1 (where the arrow points) and its own compact height
+    pages.forEach((pg, k) => {
+      if (!k) return;
+      const prev = [...pages[k - 1].querySelectorAll('.bk-g')], slots = [...pg.querySelectorAll('.bk-slot')];
+      slots.forEach((sl, i) => { sl.dataset.ah = prev[i] ? prev[i].offsetHeight : sl.offsetHeight; sl.dataset.ch = sl.firstElementChild.offsetHeight + 12; });
+    });
+    const layout = () => {
+      const pos = sc.scrollLeft / (sc.clientWidth || 1);
+      pages.forEach((pg, k) => {
+        let p; if (pos >= k) p = 1; else { const raw = Math.max(0, 1 - (k - pos)), x = Math.min(1, Math.max(0, (raw - 0.35) / 0.65)); p = x * x * (3 - 2 * x); }
+        pg.querySelectorAll('.bk-slot').forEach(sl => { const a = +sl.dataset.ah, ch = +sl.dataset.ch; sl.style.minHeight = (a + (ch - a) * p).toFixed(1) + 'px'; });
+      });
+      const idx = Math.round(pos);
+      document.querySelectorAll('#tn .bk-tabs [data-bkgo]').forEach((t, i) => t.setAttribute('aria-selected', i === idx));
+      if (pages[idx]) S.stgSub = pages[idx].dataset.key;
+    };
+    sc.scrollLeft = (+sc.dataset.start || 0) * sc.clientWidth;
+    layout();
+    let tick = false;
+    sc.addEventListener('scroll', () => { if (tick) return; tick = true; requestAnimationFrame(() => { layout(); tick = false; }); }, { passive: true });
   }
   // the cup calendar: a block per qualification round (both matches), the league-stage tours, then each play-off round
   function cupCalPane() {
@@ -573,12 +633,14 @@
   const ago = ms => { const h = Math.round(ms / 36e5); return h < 24 ? `${Math.max(1, h)} ${plural(Math.max(1, h), 'час', 'часа', 'часов')} назад` : `${Math.round(h / 24)} ${plural(Math.round(h / 24), 'день', 'дня', 'дней')} назад`; };
   // rating on the left, auction on the right; a yellow dot where something concerns you
   const RT_SQUAD = 11;
+  const BID_ICO = '<svg class="bid-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Ставка на аукционе ещё актуальна"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h15A1.5 1.5 0 0 1 21 7.5V10a2 2 0 0 0 0 4v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16.5V14a2 2 0 0 0 0-4z"/><path d="m8.5 12 2.2 2.2 4.8-4.7"/></svg>';
   function fanTable(team, round) {
     const me = realLeague(S.code).mine, ppl = roster(team + ' фан-клуб').concat(roster(team + ' резерв')).map(p => ({ name: p.name, me: false }));
     if (me === team) ppl.splice(7, 0, { name: ME_NAME, me: true });
-    const a = squadAuction(team, round), bought = new Set(a.win.map(b => b.who));
+    // the green ticket: the player has a bid in this round's auction and it still stands (owner 2026-12-13)
+    const a = squadAuction(team, round), open = a.end > now(), standing = new Set(open ? a.win.map(b => b.who) : []);
     return ppl.map(p => ({ ...p, pts: p.me ? 227 : 120 + hash(p.name + team + 'rt') % 320 })).sort((x, y) => y.pts - x.pts)
-      .map((p, i) => ({ ...p, i, auc: i >= RT_SQUAD && bought.has(p.name) }));
+      .map((p, i) => ({ ...p, i, bid: standing.has(p.name) }));
   }
   function individualAuction() {
     const L = realLeague(S.code), me = L.mine;
@@ -594,7 +656,7 @@
       const card = `<button class="rt-match" data-tmatch="${esc(m.id || '')}"><span class="rt-mh"><span>${esc(c.name || '')}</span><span class="num">${dm(m.date)}, ${esc(m.kickoff || '')}</span></span>${matchHTML(m, team, false)}</button>`;
       const rows = fanTable(team, round);
       const row = p => `<div class="rtg-r ${p.me ? 'me' : ''} ${p.i < RT_SQUAD ? 'in' : ''}" data-rpts="${esc(p.name)}" role="button" tabindex="0" aria-label="Как заработаны очки: ${esc(p.name)}">
-        <span class="p num">${p.auc ? `<span class="tg-auc" title="Место куплено на аукционе">${I.gavel}</span>` : p.i + 1}</span><span class="who" data-rprof><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b></span><span class="pt num">${p.pts}</span></div>`;
+        <span class="p num">${p.bid ? BID_ICO : p.i + 1}</span><span class="who" data-rprof><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b></span><span class="pt num">${p.pts}</span></div>`;
       return sub + chipsHTML + card + `<div class="rtg-h"><span>#</span><span>Игрок</span><span>Очки</span></div><div class="rtg">${rows.map(row).join('')}</div>`;
     }
     const done = a.end < now();
@@ -760,7 +822,7 @@
         <div class="tn-pane">${body}</div></div>`;
     const n = q('#tnScroll');
     if (keep) n.scrollTop = stuck ? Math.max(q('.tn-hero').offsetHeight, top) : top;
-    SNAP.last = n.scrollTop; onScroll();
+    SNAP.last = n.scrollTop; onScroll(); bkInit();
     const tabs = q('.tn-tabs [aria-selected="true"]'); if (tabs) tabs.scrollIntoView({ block: 'nearest', inline: 'center' });
   }
   const SNAP = { last: 0 }; // the last scroll position seen by the hero snap; a redraw resets it
@@ -876,6 +938,7 @@
       if (d.go != null) { S.tab = 'auction'; return render(true); }
       if (d.stg) { S.stg = d.stg; S.stgSub = null; return render(true); }
       if (d.stgsub) { S.stgSub = d.stgsub; return render(true); }
+      if (d.bkgo != null) { const sc = q('#tn .bk-scroll'); if (sc) sc.scrollTo({ left: +d.bkgo * sc.clientWidth, behavior: 'smooth' }); return; }
       if (d.cal) { S.cal = d.cal; S.rd = {}; return render(true); }
       if (d.rd) { const el = b.closest('.rd'); S.rd[d.rd] = !el.classList.contains('open'); return render(true); }
       if (d.pf) { S.pf = d.pf; return render(true); }

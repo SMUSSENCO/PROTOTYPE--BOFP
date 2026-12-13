@@ -553,7 +553,16 @@ async function check(name, fn) {
       assert.equal(await page.locator('.tn-sub').count(), 0, 'the group stage is one table, no rounds');
       assert.equal(await page.locator('.tb tbody tr').count(), 8);
       await page.locator('[data-stg="po"]').click();
-      assert.deepEqual(await page.locator('.tn-sub button').allInnerTexts(), ['1/4 финала', '1/2 финала', 'Финал']);
+      assert.deepEqual(await page.locator('.bk-tabs button').allInnerTexts(), ['1/4 финала', '1/2 финала', 'Финал']);
+      // the knock-out swipes: halfway to 1/2, its pair stands where the 1/4 arrow points; at the end it tightens
+      const pg = page.locator('.bk-scroll');
+      await pg.evaluate(e => { e.style.scrollSnapType = 'none'; e.scrollLeft = e.clientWidth * 0.5; }); await page.waitForTimeout(150);
+      const wide = await page.locator('.bk-page').nth(1).locator('.bk-slot').first().evaluate(e => e.offsetHeight);
+      await pg.evaluate(e => { e.scrollLeft = e.clientWidth; }); await page.waitForTimeout(150);
+      const tight = await page.locator('.bk-page').nth(1).locator('.bk-slot').first().evaluate(e => e.offsetHeight);
+      assert.ok(wide > tight + 30, `the next round tightens at the end of the swipe: ${wide} → ${tight}`);
+      assert.equal(await page.locator('.bk-tabs [aria-selected="true"]').innerText(), '1/2 финала', 'the round chips follow the swipe');
+      await pg.evaluate(e => { e.scrollLeft = 0; e.style.scrollSnapType = ''; });
       assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /один матч|автоматически/i, 'no captions in the play-off');
       await page.locator('[data-ttab="cal"]').click();
       assert.doesNotMatch(await page.locator('.tn-pane').innerText(), /жеребь|день 1/i, 'no draw, no day labels');
@@ -587,6 +596,7 @@ async function check(name, fn) {
       assert.deepEqual(await page.locator('.tn-sub button').allInnerTexts().then(x => x.map(t => t.trim())), ['Рейтинг', 'Аукцион'], 'rating on the left, auction on the right');
       assert.equal(await page.locator('.rt-match .m .m-team').count(), 2, 'the round match in two lines');
       assert.equal(await page.locator('.rtg-r.me').count(), 1);
+      assert.ok(await page.locator('.rtg-r .bid-ico').count() > 0, 'a green ticket where a bid in the running auction still stands');
       await page.locator('.rtg-r .pt').first().click(); await page.waitForTimeout(200);
       assert.equal(await page.locator('#tnPts').isVisible(), true, 'a row opens how the points were earned');
       assert.match(await page.locator('#tnPts').innerText(), /За всё время/);

@@ -27,4 +27,7 @@
 - The stage card under the timeline is hidden until a dot is tapped; a tap anywhere outside the timeline folds it.
 - «Правила турнира» on the stage card switches to the «Правила и рейтинг» tab at that stage (no modal).
 - Individual tournaments (fan clubs, national teams, UEFA cups): tabs are Таблица, Календарь, Рейтинг и аукцион, … ; inside, «Рейтинг» on the left and «Аукцион» on the right, with a yellow dot where something concerns you.
+- A real knock-out bracket (each round feeds the next) is a swipe pager like in the Battle of Predictions app: rounds side by side, a bracket line merges two entries into the next round with an arrow to it; while swiping, the next round stands where the arrows point and tightens at the end.
+- In a fan-club rating, the green ticket in place of the position means the player has a bid in the running auction that still stands.
+- Coupons appear in the header only on the auction screen.
 - European cups: qualification rounds 1–4, then the league (main) stage with its tours, then 1/16, 1/8, 1/4, 1/2, final. Never write «пары сформируются автоматически».
