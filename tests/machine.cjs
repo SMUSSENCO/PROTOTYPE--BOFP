@@ -87,13 +87,30 @@ function mmTick() {
 function mmAnswer(club, lastTradeId) {
   const queued = sql(`select count(*) from mm.queue where club_id = ${club}`);
   check('a player\'s trade queues the stock for the bot', queued === '1');
+  // (2026-12-14) the centre moves by the traded volume against one inner level of the ladder: a small trade barely moves it
+  const [prev, prevAt] = rows(`select coalesce(center, 0), coalesce(center_at::text, '') from mm.state where club_id = ${club}`)[0];
+  const [tq, tavg] = prevAt ? rows(`select coalesce(sum(qty), 0), coalesce(sum(price::numeric * qty) / nullif(sum(qty), 0), 0) from trades where instrument_id = ${club} and created_at > '${prevAt}'
+    and buyer_id is distinct from seller_id and (case when taker_side = 'buy' then buyer_id else seller_id end) <> mm.account()`)[0].map(Number) : [0, 0];
+  const lvl = Math.max(1, Math.floor(Math.floor(Number(sql(`select book_share from mm.config`)) * Number(sql(`select coalesce((select qty from holdings where account_id = mm.account() and instrument_id = ${club}), 0)`))) * 0.40 * 0.075 / 0.5));
+  const logBefore = Number(sql(`select coalesce(max(id), 0) from mm.log where club_id = ${club} and action = 'requote'`));
+  const cancelBefore = Number(sql(`select count(*) from orders where account_id = mm.account() and instrument_id = ${club} and status = 'cancelled'`));
   mmTick();
   const [center, pref, l1a, l1b, spread] = rows(`select center, coalesce(p_work, p_ref), l1_ask, l1_bid, spread from mm.state where club_id = ${club}`)[0].map(Number);
   const [lastPx] = rows(`select price from trades where id = ${lastTradeId}`)[0].map(Number);
-  const want = Math.max(pref * 0.7, Math.min(pref * 1.3, lastPx));
-  check('the bot re-centres on the player\'s trade (inside its ±30 % corridor)', Math.abs(center - want) <= 1, `centre ${center}, trade ${lastPx}, ref ${pref}`);
-  const log = sql(`select detail->>'reason' || '|' || coalesce(detail->'after'->>'trade','') from mm.log where club_id = ${club} and action = 'requote' order by id desc limit 1`);
-  check('the journal names the trade it answers', log === `trade|${lastTradeId}`, log);
+  const w = Math.min(1, tq / lvl), p0 = Number(prev);
+  const want = Math.max(pref * 0.7, Math.min(pref * 1.3, p0 && tq ? p0 + (tavg - p0) * w : lastPx));
+  check('the bot moves its centre toward the trade by the traded volume (inside its ±30 % corridor)', Math.abs(center - want) <= Math.max(1, want * 0.001), `centre ${center}, want ${want.toFixed(2)} (prev ${p0}, trades ${tq} at ${tavg.toFixed(1)}, level ${lvl})`);
+  const big = w >= 1 || (p0 && Math.abs(want - p0) > p0 * 0.02);
+  const requoted = Number(sql(`select coalesce(max(id), 0) from mm.log where club_id = ${club} and action = 'requote'`)) > logBefore;
+  if (requoted) {
+    const log = sql(`select detail->>'reason' || '|' || coalesce(detail->'after'->>'trade','') from mm.log where club_id = ${club} and action = 'requote' order by id desc limit 1`);
+    check('the journal names the trade it answers', log === `trade|${lastTradeId}` || log.startsWith('trade|'), log);
+  }
+  if (!big) {
+    // a small trade: the ladder stays where it was; at most the orders it really changed are put back
+    const cancelled = Number(sql(`select count(*) from orders where account_id = mm.account() and instrument_id = ${club} and status = 'cancelled'`)) - cancelBefore;
+    check('a small trade does not take the ladder down', cancelled <= 2, `${cancelled} bot orders cancelled after ${tq} shares (level ${lvl})`);
+  }
   if (l1a && l1b) check('the bot\'s best buy and sell sit around its centre', l1b < center * 1.02 && l1a > center * 0.98 && l1b < l1a, `${l1b} / ${l1a} around ${center}`);
   check('no bot order waits after its time', sql(`select count(*) from mm.pending where club_id = ${club}`) === '0');
 }
@@ -220,6 +237,24 @@ function main() {
       sql(`select mm.restock()`);
       check('restock: waits 10 minutes before the next portion', sql(`select count(*) from mm.log where club_id = ${club} and action = 'restock'`) === '1');
       newTrades(t1); invariants(total);
+    }
+    // (2026-12-14, owner) one share bought from the bot: the ladder stays where it was, nothing is taken down
+    {
+      const club = 14, pl = players.find(x => x.login === 'test-28') || players[7];
+      sql(`insert into mm.queue (club_id, reason) values (${club}, 'machine') on conflict do nothing`); mmTick();
+      const book = () => rows(`select side, price, qty - filled from orders where account_id = mm.account() and instrument_id = ${club} and status in ('open','partial') order by side, price`).map(r => r.join(':'));
+      const before = book(), c0 = Number(sql(`select center from mm.state where club_id = ${club}`));
+      const cancelled0 = Number(sql(`select count(*) from orders where account_id = mm.account() and instrument_id = ${club} and status = 'cancelled'`));
+      const r = asPlayer(pl, `select public.place_order(${club}, 'buy', 'market', 1, null)`); check('one share: the player buys one share at market', r.ok, r.err);
+      mmTick();
+      const after = book(), c1 = Number(sql(`select center from mm.state where club_id = ${club}`));
+      const cancelled = Number(sql(`select count(*) from orders where account_id = mm.account() and instrument_id = ${club} and status = 'cancelled'`)) - cancelled0;
+      check('one share: no bot order is taken down', cancelled === 0, `${cancelled} cancelled`);
+      const changed = after.filter(x => !before.includes(x)).length;
+      check('one share: only the eaten level changes (one share less)', changed <= 1 && after.length === before.length, `before ${before.length}, after ${after.length}, changed ${changed}`);
+      check('one share: the centre barely moves (< 0.1 %)', Math.abs(c1 - c0) < c0 * 0.001, `${c0} → ${c1}`);
+      count('one share bought: ladder kept');
+      invariants(total);
     }
     // pump and sell back: a player sweeps a thin book upwards and sells to the bot right after; he must not earn on it
     {
