@@ -18,7 +18,9 @@
 </head>
 <body>
 <script>
-fetch('index.html').then(r => r.text()).then(html => {
+// always the fresh page and fresh scripts: a cached page with new scripts (or the other way round) breaks the layout
+const V = Date.now().toString(36);
+fetch('index.html', { cache: 'no-cache' }).then(r => r.text()).then(html => {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   document.title = doc.title || document.title;
   for (const el of [...doc.head.children, ...doc.body.children]) {
@@ -28,7 +30,7 @@ fetch('index.html').then(r => r.text()).then(html => {
   for (const s of doc.querySelectorAll('script')) {
     const n = document.createElement('script');
     n.async = false; // keep the page's order: the server client before the screens
-    if (s.src) n.src = s.getAttribute('src'); else n.textContent = s.textContent;
+    if (s.src) { const u = s.getAttribute('src'); n.src = /^https?:/.test(u) ? u : `${u}${u.includes('?') ? '&' : '?'}v=${V}`; } else n.textContent = s.textContent;
     document.body.appendChild(n);
   }
 });

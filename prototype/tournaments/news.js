@@ -7,7 +7,7 @@
 (() => {
   const q = s => document.querySelector(s);
   const P = n => `${A}stories/${n}.webp`;
-  const COIN = `<img class="nw-cur" src="${A}buffs/coin.webp" alt="монет">`, CPN = `<img class="nw-cur" src="${A}buffs/coupon.webp" alt="купонов">`;
+  const COIN = `<img class="nw-cur" width="16" height="16" src="${A}buffs/coin.webp" alt="монет">`, CPN = `<img class="nw-cur" width="16" height="16" src="${A}buffs/coupon.webp" alt="купонов">`;
   const ICO = {
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
@@ -52,7 +52,7 @@
   ];
   // today: a match with its goals, assists and ratings; a friend's 100th goal; your place in the alliance squad; dividends
   // our tournaments, our teams, our players: the scorer and, when there was one, the assistant; no minutes (owner 2026-12-13)
-  const EV = { g: `<img class="nw-evi" src="${A}icons/goal.png" alt="Гол">`, a: `<img class="nw-evi" src="${A}icons/assist.png" alt="Передача">` };
+  const EV = { g: `<img class="nw-evi" width="15" height="15" src="${A}icons/goal.png" alt="Гол">`, a: `<img class="nw-evi" width="13" height="13" src="${A}icons/assist.png" alt="Передача">` };
   const MATCHES = [
     { comp: 'BofP Champions League · 4-й квал. раунд', home: 'TOMSK', away: 'Стратегический запас', sc: [3, 1],
       ev: [{ side: 0, g: 'Дмитрий Орлов', a: 'Арман Сейткали', r: 8.4 }, { side: 0, g: 'Арман Сейткали', a: 'Олег Миронов', r: 7.9 }, { side: 1, g: 'Ерлан Ахметов', r: 7.1 }, { side: 0, g: 'Олег Миронов', r: 7.6 }] },
