@@ -12,6 +12,9 @@
 - A player's rating always sits on a coloured plate, as in Score Clash (`ratingBadge`, colours from `ratingColor`).
 
 ## News
+- A limited action always has a yellow countdown under its button.
+- Wherever a specific tournament is named, its logo is shown and a tap opens that tournament.
+- A match's scorers: the home team's on the left, the away team's on the right; our players, scorer and assistant, no minutes, no team average rating.
 - Stories are round, without captions; each is a poster (made in Magnific, `assets/stories/`) with live content on top and one button at the bottom.
 
 ## Tables

@@ -1482,19 +1482,33 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-r
 .nw-act .nw-cta{border-color:var(--accent);color:var(--accent-text)}
 .nw-item{padding:12px 0}
 .nw-match{cursor:pointer}
-.nw-mh{display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);margin-bottom:2px}
+.nw-mh{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;font-size:12px;color:var(--text-3);text-align:left}
+.nw-mh .nw-tl{flex:none;width:22px;height:22px;border-radius:6px;object-fit:contain;background:var(--fill-2)}
+.nw-mh .nw-mc{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2);font-weight:600}
+.nw-mh .nw-arw{font-size:16px;line-height:1;color:var(--text-3)}
+/* scorers: the home team on the left, the away team on the right */
+.nw-ev2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px;margin-top:4px;padding-top:4px;border-top:1px dashed var(--line)}
+.nw-ev2 .col{min-width:0}.nw-ev2 .col+.col{border-left:1px solid var(--line);padding-left:8px}
+.nw-evr{display:flex;align-items:center;gap:7px;min-height:40px;min-width:0}
+.nw-evr.r{justify-content:flex-end;text-align:right}
+.nw-evr .who{flex:1;display:flex;flex-direction:column;min-width:0}
+.nw-evr .who b,.nw-evr .who small{display:flex;align-items:center;gap:4px;min-width:0}
+.nw-evr.r .who b,.nw-evr.r .who small{justify-content:flex-end}
+.nw-evr .who .nw-t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw-evr .who b{font-size:12px;font-weight:600}.nw-evr .who small{font-size:11px;color:var(--text-3)}
+.nw-evr .who em{flex:none}
+.nw-evr .rt-badge{flex:none}
+/* limited actions: a yellow countdown under the button */
+.nw-ctaw{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.nw-tmr{font-size:11.5px;font-weight:800;color:var(--accent-text);letter-spacing:.02em}
+button.nw-ic{padding:0;background:none;cursor:pointer}
 .nw-m{border-top:0;margin:0 -4px;grid-template-columns:4px minmax(0,1fr) auto;min-height:0}.nw-m .m-teams{padding:6px 0}.nw-m .m-team .rt-badge{margin-left:auto}
 .nw-m .m-sc{padding:6px 4px 6px 12px}
-.nw-ev{margin-top:4px;border-top:1px dashed var(--line)}
-.nw-evr{display:grid;grid-template-columns:22px minmax(0,1fr) 34px;align-items:center;gap:10px;min-height:42px}
 .nw-evi{flex:none;width:15px;height:15px;object-fit:contain;opacity:.9}
 .nw-evr .who small .nw-evi{width:13px;height:13px;opacity:.6}
 .nw-evr .who em{font-style:normal;font-size:10.5px;font-weight:800;color:var(--accent-ink);background:var(--accent);padding:1px 5px;border-radius:5px;margin-left:4px}
 :root[data-theme="light"] .nw-evi{filter:invert(1)}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .nw-evi{filter:invert(1)}}
-.nw-evr .who{display:flex;flex-direction:column;min-width:0}.nw-evr .who b,.nw-evr .who small{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nw-evr .who b{font-size:13.5px;font-weight:600}.nw-evr .who small{font-size:12px;color:var(--text-3)}
-.nw-evr .sd .crest-img,.nw-evr .sd .crest{width:18px;height:18px;font-size:7px}
 .nw-av{flex:none;width:42px;height:42px;border-radius:50%;object-fit:cover}
 .nw-hundred{flex:none;font-size:22px;font-weight:900;color:var(--accent-text);letter-spacing:-.02em}
 .nw-cd{color:var(--text)}

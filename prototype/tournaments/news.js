@@ -43,10 +43,12 @@
 
   /* ---------- the feed ---------- */
   const NOW0 = Date.now(), FIX = NOW0 + ((3 * 24 + 23) * 60 + 56) * 60000;   // the squad is fixed in 3 d 23:56
-  const left = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return `${d}д ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; };
+  const left = ms => { const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return `${d ? d + 'д ' : ''}${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`; };
+  // (2026-12-15) every limited action counts down in yellow; where a tournament is named, its logo opens it
+  const H = 3600000, DUE = { squad: NOW0 + 5 * H + 12 * 60000, bid: NOW0 + 2 * H + 40 * 60000, jack: NOW0 + 30 * H, lad: NOW0 + 23 * H + 15 * 60000 };
   const ACT_DEF = () => [
-    { id: 'squad', f: 'me', ic: `<span class="nw-ic club">${crest('Ливерпуль')}<i class="bad x">${ICO.x}</i></span>`, t: 'Liverpool · вы вне состава', s: 'Фан-клуб · АПЛ · аукцион мест до 21:00', cta: ['В состав', 'toast:Откроется аукцион состава'] },
-    { id: 'bid', f: 'me', ic: `<span class="nw-ic club"><img src="${A}alliance-champions-league-avatar.webp" alt=""></span>`, t: 'Ваша заявка перебита', s: `«Горячие Головы» перебили вашу заявку · 205 ${CPN}`, cta: ['Перебить', 'tn:bofp:acl:auction'] },
+    { id: 'squad', f: 'me', ic: `<button class="nw-ic club" data-go="tn:real:epl:auction" aria-label="Открыть АПЛ">${crest('Ливерпуль')}<i class="bad x">${ICO.x}</i></button>`, t: 'Liverpool · вы вне состава', s: 'Фан-клуб · АПЛ · аукцион мест', cta: ['В состав', 'tn:real:epl:auction'] },
+    { id: 'bid', f: 'me', ic: `<button class="nw-ic club" data-go="tn:bofp:acl:table" aria-label="Открыть Alliance Champions League"><img src="${A}alliance-champions-league-avatar.webp" alt=""></button>`, t: 'Ваша заявка перебита', s: `«Горячие Головы» перебили вашу заявку · 205 ${CPN}`, cta: ['Перебить', 'tn:bofp:acl:auction'] },
     { id: 'jack', f: 'me', ic: `<span class="nw-ic">${ICO.ticket}</span>`, t: 'SUPEREXPRESS V/355 открыт', s: `Джекпот 30 500 000 ${COIN}`, cta: ['Играть', 'toast:SUPEREXPRESS V/355 — откроется игра'] },
     { id: 'lad', f: 'me', ic: `<span class="nw-ic">${ICO.ladder}<i class="bad ok">${ICO.check}</i></span>`, t: 'Лесенка · купон достиг 10-го уровня', s: `<span class="nw-okc">${ICO.check}</span>AC Milan забьёт больше 2,5 гола`, cta: ['Открыть', 'toast:Откроется купон лесенки'] },
   ];
@@ -54,15 +56,19 @@
   // our tournaments, our teams, our players: the scorer and, when there was one, the assistant; no minutes (owner 2026-12-13)
   const EV = { g: `<img class="nw-evi" width="15" height="15" src="${A}icons/goal.png" alt="Гол">`, a: `<img class="nw-evi" width="13" height="13" src="${A}icons/assist.png" alt="Передача">` };
   const MATCHES = [
-    { comp: 'BofP Champions League · 4-й квал. раунд', home: 'TOMSK', away: 'Стратегический запас', sc: [3, 1],
+    { comp: 'BofP Champions League · 4-й квал. раунд', logo: `${A}bofp-champions-league-logo.webp`, go: 'tn:bofp:bcl:table', home: 'TOMSK', away: 'Стратегический запас', sc: [3, 1],
       ev: [{ side: 0, g: 'Дмитрий Орлов', a: 'Арман Сейткали', r: 8.4 }, { side: 0, g: 'Арман Сейткали', a: 'Олег Миронов', r: 7.9 }, { side: 1, g: 'Ерлан Ахметов', r: 7.1 }, { side: 0, g: 'Олег Миронов', r: 7.6 }] },
-    { comp: 'Green BIG 5 · Лига 2 · 10-й тур', home: 'Ұлы жүз', away: 'Жили-Были', sc: [2, 1],
+    { comp: 'Green BIG 5 · Лига 2 · 10-й тур', logo: `${A}green-big-5-logo.webp`, go: 'tn:big5:g5:table', home: 'Ұлы жүз', away: 'Жили-Были', sc: [2, 1],
       ev: [{ side: 0, g: 'Юрий Смусенко', a: 'Тимур Юсупов', r: 8.1 }, { side: 1, g: 'Мира Ветрова', a: 'Катя Ли', r: 7.3 }, { side: 0, g: 'Тимур Юсупов', r: 7.5 }] },
   ];
-  const matchCard = M => `<div class="nw-match" data-go="toast:Экран матча появится позже"><div class="nw-mh"><span>${esc(M.comp)}</span><span>Завершён</span></div>
+  const evRow = (e, side) => { const me = e.g === 'Юрий Смусенко' ? ' <em>Вы</em>' : '';
+    const who = `<span class="who"><b>${side ? '' : EV.g}<span class="nw-t">${esc(e.g)}</span>${me}${side ? EV.g : ''}</b>${e.a ? `<small>${side ? '' : EV.a}<span class="nw-t">${esc(e.a)}</span>${side ? EV.a : ''}</small>` : ''}</span>`;
+    return `<div class="nw-evr ${side ? 'r' : 'l'}">${side ? who + ratingBadge(e.r, true) : ratingBadge(e.r, true) + who}</div>`; };
+  const matchCard = M => `<div class="nw-match" data-go="toast:Экран матча появится позже">
+      <button class="nw-mh" data-go="${M.go}" aria-label="Открыть турнир"><img class="nw-tl" src="${M.logo}" alt=""><span class="nw-mc">${esc(M.comp)}</span><span class="nw-ms">Завершён</span><span class="nw-arw">›</span></button>
       <div class="m done nw-m"><span class="m-time"></span><div class="m-teams"><div class="m-team ${M.sc[0] < M.sc[1] ? 'lose' : ''}">${crest(M.home)}<span class="nm">${esc(M.home)}</span></div><div class="m-team ${M.sc[1] < M.sc[0] ? 'lose' : ''}">${crest(M.away)}<span class="nm">${esc(M.away)}</span></div></div>
       <div class="m-sc num done"><span class="${M.sc[0] < M.sc[1] ? 'lose' : ''}">${M.sc[0]}</span><span class="${M.sc[1] < M.sc[0] ? 'lose' : ''}">${M.sc[1]}</span></div></div>
-      <div class="nw-ev">${M.ev.map(e => `<div class="nw-evr"><span class="sd">${crest(e.side ? M.away : M.home)}</span><span class="who"><b>${EV.g}${esc(e.g)}${e.g === 'Юрий Смусенко' ? ' <em>Вы</em>' : ''}</b>${e.a ? `<small>${EV.a}${esc(e.a)}</small>` : ''}</span>${ratingBadge(e.r, true)}</div>`).join('')}</div></div>`;
+      <div class="nw-ev2"><div class="col">${M.ev.filter(e => !e.side).map(e => evRow(e, 0)).join('')}</div><div class="col">${M.ev.filter(e => e.side).map(e => evRow(e, 1)).join('')}</div></div></div>`;
   const TODAY_FEED = [
     { id: 'match1', f: 'tour', html: () => matchCard(MATCHES[0]) },
     { id: 'match2', f: 'me', html: () => matchCard(MATCHES[1]) },
@@ -84,7 +90,7 @@
   function feed() {
     const acts = ACT_DEF().filter(x => (S.f === 'all' || x.f === S.f) && !S.done.has(x.id));
     const today = TODAY_FEED.filter(x => S.f === 'all' || x.f === S.f);
-    return (acts.length ? `<h3 class="nw-h">Нужно действие <i class="cnt num">${acts.length}</i></h3><div class="nw-list">${acts.map(x => `<div class="nw-row nw-act" data-id="${x.id}">${x.ic}<div class="nw-tx"><b>${esc(x.t)}</b><small>${x.s}</small></div>${btn(x.cta)}</div>`).join('')}</div>` : '')
+    return (acts.length ? `<h3 class="nw-h">Нужно действие <i class="cnt num">${acts.length}</i></h3><div class="nw-list">${acts.map(x => `<div class="nw-row nw-act" data-id="${x.id}">${x.ic}<div class="nw-tx"><b>${esc(x.t)}</b><small>${x.s}</small></div><span class="nw-ctaw">${btn(x.cta)}<span class="nw-tmr num" data-fix="${DUE[x.id]}">${left(DUE[x.id] - Date.now())}</span></span></div>`).join('')}</div>` : '')
       + (today.length ? `<h3 class="nw-h">Сегодня</h3><div class="nw-list">${today.map(x => `<div class="nw-item" data-id="${x.id}">${x.html()}</div>`).join('')}</div>` : '')
       + (acts.length || today.length ? '' : '<p class="nw-empty">Здесь пока пусто</p>');
   }
@@ -150,7 +156,7 @@
       const t = e.target;
       const st = t.closest('[data-story]'); if (st) return openStory(st.dataset.story);
       const f = t.closest('[data-nf]'); if (f) { S.f = f.dataset.nf; return render(); }
-      const g = t.closest('[data-go]'); if (g) { const c = g.closest('.nw-act'); if (c) { S.done.add(c.dataset.id); render(); } return go(g.dataset.go); }
+      const g = t.closest('[data-go]'); if (g) { const c = g.classList.contains('nw-cta') && g.closest('.nw-act'); if (c) { S.done.add(c.dataset.id); render(); } return go(g.dataset.go); }
     });
     sv.addEventListener('click', e => {
       const t = e.target;
