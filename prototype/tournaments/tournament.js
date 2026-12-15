@@ -656,7 +656,7 @@
       const card = `<button class="rt-match" data-tmatch="${esc(m.id || '')}"><span class="rt-mh"><span>${esc(c.name || '')}</span><span class="num">${dm(m.date)}, ${esc(m.kickoff || '')}</span></span>${matchHTML(m, team, false)}</button>`;
       const rows = fanTable(team, round);
       const row = p => `<div class="rtg-r ${p.me ? 'me' : ''} ${p.i < RT_SQUAD ? 'in' : ''}" data-rpts="${esc(p.name)}" role="button" tabindex="0" aria-label="Как заработаны очки: ${esc(p.name)}">
-        <span class="p num">${p.bid ? BID_ICO : p.i + 1}</span><span class="who" data-rprof><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b></span><span class="pt num">${p.pts}</span></div>`;
+        <span class="p num">${p.bid ? BID_ICO : p.i + 1}</span><span class="who" data-rprof data-prof="${esc(p.name)}"><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b></span><span class="pt num">${p.pts}</span></div>`;
       return sub + chipsHTML + card + `<div class="rtg-h"><span>#</span><span>Игрок</span><span>Очки</span></div><div class="rtg">${rows.map(row).join('')}</div>`;
     }
     const done = a.end < now();

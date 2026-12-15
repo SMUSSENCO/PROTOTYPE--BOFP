@@ -49,3 +49,10 @@
 - Ladder leaderboard: weekly, by coupon level; record holders (highest level, total level, % correct) all lead to one summary table.
 - Футбольный куш: one free kick a day (1 000 coins), then the player's own stake; 5 points hide ×0, ×0,4, ×1,1, ×1,25, ×2 — 95 % return per kick on average (5 % to us).
 
+## Profile
+- Compact header: framed avatar left; name, flag, PWR on a plate (tap → PWR radar), alliance · team, friends and followers right; account date bottom right; a trophy shelf along the bottom edge.
+- Tabs under the header: Обзор, Матчи, Карьера, Статистика, Турниры, Трофеи. The calendar is the first block of «Обзор».
+- Coins and the portfolio are not repeated in the profile (header balance, «Портфель» tab); tokens and inventory only in your own profile.
+- Career is one tab: role chips, the current club with PWR, actions (own profile) and the transfer history.
+- Someone else's profile: no wallet; «В друзья», «Подписаться», «Сравнить PWR».
+

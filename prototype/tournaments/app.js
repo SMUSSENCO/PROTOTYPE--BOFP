@@ -1060,12 +1060,12 @@ function bind() {
 }
 
 // the player's avatar: always in the header, a rounded square
-const AVATAR = `<img src="${A}teams/t01.webp" alt="">`;
+let AVATAR = `<img src="${A}teams/t01.webp" alt="">`; // the profile can change it
 // a player's rating on a coloured plate, as in Score Clash (ratingColor / ratingBadgeHTML) — used everywhere a rating is shown
 const ratingColor = r => r >= 9 ? '#2F8CFF' : r >= 8 ? '#1FA64A' : r >= 7 ? '#6FD672' : r >= 6 ? '#C9DD4A' : r >= 5 ? '#FFD028' : r >= 3 ? '#FF9A2E' : '#FF4B4B';
 const ratingBadge = (r, sm) => r > 0 ? `<span class="rt-badge ${sm ? 'sm' : ''}" style="background:${ratingColor(r)}">${r.toFixed(1).replace('.', ',')}</span>` : `<span class="rt-badge none ${sm ? 'sm' : ''}">—</span>`;
 // your coins and avatar: top right on every screen (owner's rule 2026-12-12)
-const ME_IMG = `${A}teams/t01.webp`;
+let ME_IMG = `${A}teams/t01.webp`;
 const meBar = () => `<span class="me-bar"><span class="balance glass num" aria-label="Баланс: 10 474 725 монет"><span>10,4 М</span><img src="${A}buffs/coin.webp" alt=""></span><button class="icon-btn avatar" data-meprof aria-label="Профиль">${AVATAR}</button></span>`;
 function renderChrome() {
   $('#catalogBtn').innerHTML = I.catalog;

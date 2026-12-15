@@ -799,6 +799,37 @@ async function check(name, fn) {
       await page.locator('#tn [data-tback]').click(); await page.waitForTimeout(200);
     });
 
+    await check(`[${tag}] profile: the avatar opens it; compact header with PWR, date and the trophy shelf; tabs; calendar first; career with transfers; someone else's profile without the wallet`, async () => {
+      await page.locator('#profileBtn').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#prof').isVisible(), true, 'the avatar opens your profile');
+      assert.ok(await page.locator('#prof .me-bar .balance').count(), 'coins and avatar top right');
+      assert.match(await page.locator('.pf-hero h1').innerText(), /Юрий Смусенко/);
+      assert.match(await page.locator('.pf-hero .pf-pwr').innerText(), /PWR\s*57/i);
+      assert.match(await page.locator('.pf-since').innerText(), /^\d{2}\.\d{2}\.\d{2}$/, 'the account date, short');
+      assert.equal(await page.locator('.pf-shelf img').count(), 6, 'the trophy shelf in the header');
+      assert.deepEqual(await page.locator('.pf-tabs button').allInnerTexts(), ['ОБЗОР', 'МАТЧИ', 'КАРЬЕРА', 'СТАТИСТИКА', 'ТУРНИРЫ', 'ТРОФЕИ']);
+      assert.equal((await page.locator('.pf-pane h2').first().innerText()).trim(), 'Календарь', 'the calendar comes first');
+      assert.equal(await page.locator('.pf-pane .pf-m').first().locator('.m-team').count(), 2, 'matches in two lines');
+      assert.ok(await page.locator('.pf-pane .pf-as').count() === 2, 'your tokens and inventory');
+      await page.locator('.pf-tabs [data-tab2="car"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('.pf-chips .pf-chip').count(), 7, 'seven roles in the career');
+      await page.locator('[data-transfer]').click(); await page.waitForTimeout(200);
+      await page.locator('[data-league="epl"]').click(); await page.waitForTimeout(200);
+      assert.ok(await page.locator('.pf-cl').count() >= 10, 'fan clubs with PWR, price and players');
+      await page.locator('#prof [data-back]').click(); await page.locator('#prof [data-back]').click(); await page.waitForTimeout(200);
+      await page.locator('.pf-tabs [data-tab2="cup"]').click(); await page.locator('[data-hall="0"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#pfSheet .pf-hs').first().locator('.m-team').count(), 2, 'the hall of fame shows the final in two lines');
+      await page.locator('#pfScrim').click({ position: { x: 10, y: 10 } }); await page.waitForTimeout(300);
+      await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#prof').isVisible(), false, 'a tab closes the profile');
+      await page.locator('[data-tab="news"]').click(); await page.waitForTimeout(300);
+      await page.locator('#news [data-prof="Мира Ветрова"]').click(); await page.waitForTimeout(300);
+      assert.match(await page.locator('.pf-hero h1').innerText(), /Мира Ветрова/, "a friend's profile");
+      assert.equal(await page.locator('.pf-pane .pf-as').count(), 0, "no wallet in someone else's profile");
+      assert.ok(await page.locator('.pf-acts [data-follow]').count(), 'add to friends');
+      await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
+    });
+
     await check(`[${tag}] player rating and tennis rating: from «Все турниры»; detail by a swipe, the coefficient, two filter rows`, async () => {
       await page.locator('#catalogBtn').click(); await page.waitForTimeout(400);
       await page.locator('#drawer [data-rank]', { hasText: 'Рейтинг игроков' }).click(); await page.waitForTimeout(300);

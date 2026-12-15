@@ -238,7 +238,7 @@
       <div class="ac-h2 sm"><h3 class="ac-h">Рекордсмены</h3><button class="ac-more" data-lbt="max">Сводная таблица ›</button></div><div class="ac-recs">${rec}</div>
       <div class="ac-lbh"><span>Игрок</span><span>Купоны</span></div>
       ${groups.map(l => { const g = rows.filter(r => r.lvl === l), n = g.reduce((s, r) => s + r.c, 0);
-        return `<div class="ac-lg"><b>Уровень ${l}</b><span>${n} ${pl(n, 'купон', 'купона', 'купонов')}</span></div>${g.map(r => `<div class="ac-lr ${r.me ? 'me' : ''}">${av(r.n, r.img)}<span class="who"><b>${esc(r.n)}${r.me ? ' <em>Вы</em>' : ''}</b><small>${esc(r.t)}</small></span><span class="num">${r.c}</span></div>`).join('')}`; }).join('')}`;
+        return `<div class="ac-lg"><b>Уровень ${l}</b><span>${n} ${pl(n, 'купон', 'купона', 'купонов')}</span></div>${g.map(r => `<div class="ac-lr ${r.me ? 'me' : ''}" data-prof="${esc(r.n)}" role="button">${av(r.n, r.img)}<span class="who"><b>${esc(r.n)}${r.me ? ' <em>Вы</em>' : ''}</b><small>${esc(r.t)}</small></span><span class="num">${r.c}</span></div>`).join('')}`; }).join('')}`;
   }
   // one table for every record: tap a column to sort by it; your row pinned at the bottom, a tap scrolls to it
   function tableHTML() {

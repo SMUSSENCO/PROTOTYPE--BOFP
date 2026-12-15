@@ -72,7 +72,7 @@
   const TODAY_FEED = [
     { id: 'match1', f: 'tour', html: () => matchCard(MATCHES[0]) },
     { id: 'match2', f: 'me', html: () => matchCard(MATCHES[1]) },
-    { id: 'goal', f: 'fr', html: () => `<div class="nw-row"><img class="nw-av" src="${A}teams/t07.webp" alt=""><div class="nw-tx"><b>Ваш друг Мира Ветрова</b><small>забила свой 100-й гол</small></div><span class="nw-hundred num">100</span></div>` },
+    { id: 'goal', f: 'fr', html: () => `<div class="nw-row" data-prof="Мира Ветрова"><img class="nw-av" src="${A}teams/t07.webp" alt=""><div class="nw-tx"><b>Ваш друг Мира Ветрова</b><small>забила свой 100-й гол</small></div><span class="nw-hundred num">100</span></div>` },
     { id: 'sq', f: 'al', html: () => `<div class="nw-row" data-go="pr"><span class="nw-ic">${ICO.flag}</span><div class="nw-tx"><b>Сборная альянса</b><small>Ваша позиция <b class="num">24</b> · до фиксации <span class="num nw-cd" data-fix="${FIX}">${left(FIX - Date.now())}</span></small></div><button class="nw-cta" data-go="pr">Рейтинг</button></div>` },
     { id: 'div', f: 'me', html: () => `<div class="nw-row" data-go="wallet"><span class="nw-ic">${ICO.chart}</span><div class="nw-tx"><b>Акции</b><small>У вас есть незавершённые задания для получения дивидендов</small></div><button class="nw-cta" data-go="wallet">Задания</button></div>` },
   ];
