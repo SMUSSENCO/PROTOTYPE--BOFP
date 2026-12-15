@@ -41,3 +41,11 @@
 - In a fan-club rating, the green ticket in place of the position means the player has a bid in the running auction that still stands.
 - Coupons appear in the header only on the auction screen.
 - European cups: qualification rounds 1–4, then the league (main) stage with its tours, then 1/16, 1/8, 1/4, 1/2, final. Never write «пары сформируются автоматически».
+- While an auction is running, in its last 24 hours the auction tab of the tournament carries an animated gavel and a countdown.
+
+## Activity
+- Blocks: Галеадор (season tracker on top, the player's tournaments below; a passed level gives a penalty kick), Лесенка прогнозов, Футбольный куш, Викторина.
+- Ladder coupons look like match tickets: the two clubs' logos on a gradient between their colours; the match still in two lines.
+- Ladder leaderboard: weekly, by coupon level; record holders (highest level, total level, % correct) all lead to one summary table.
+- Футбольный куш: one free kick a day (1 000 coins), then the player's own stake; 5 points hide ×0, ×0,4, ×1,1, ×1,25, ×2 — 95 % return per kick on average (5 % to us).
+

@@ -698,6 +698,18 @@
     return `<p class="tn-cap">${me ? `Рейтинг фан-клуба «${esc(team)}»` : `Рейтинг фан-клуба «${esc(team)}» · Ваш фан-клуб в турнире не участвует`}. Первые ${SLOTS} — в составе на тур без аукциона</p>
       <div class="rt">${list.map((p, i) => `<div class="rt-r ${p.me ? 'me' : ''} ${i < SLOTS ? 'in' : ''}"><span class="p num">${i + 1}</span><span class="av" style="--h:${hash(p.name) % 360}">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2))}</span><b>${esc(p.name)}${p.me ? ' <em>Вы</em>' : ''}</b><span class="mp num">${p.mp} ${plural(p.mp, 'тур', 'тура', 'туров')}</span><span class="pt num">${fmt(p.pts)}</span></div>`).join('')}</div>`;
   }
+  // (owner 2026-12-15) a running auction in its last 24 hours: an animated gavel and a countdown on the tab itself
+  function aucLive() {
+    const n = now();
+    let start = -Infinity, end = null;
+    try {
+      if (isB5()) { const m = MINE5(), a = slotAuction(S.color === 'all' ? m.color : S.color, S.side === 'all' ? m.mine.side : S.side, CUR); start = at(a.date, '00:00'); end = at(a.date, '23:59'); }
+      else if (S.kind === 'bofp') { if (S.code === 'acl') return null; const st = (desc().stages || []).find(x => x.auction); if (!st) return null; start = at(st.f, '00:00'); end = at(st.t, '23:59'); }
+      else { const L = realLeague(S.code), r = L.rounds.find(x => x.matches.length && x.date > TODAY); if (!r) return null; end = squadAuction(L.mine || L.teams[0], r).end; }
+    } catch (e) { return null; }
+    return end && n >= start && end > n && end - n <= 864e5 ? end : null;
+  }
+  const aucBadge = () => { const e = aucLive(); return e ? `<span class="tn-aucd"><span class="gv">${I.gavel}</span><span class="num" data-left="${e}">${fmtLeft(e - now())}</span></span>` : ''; };
   function auctionPane() {
     if (isB5()) return teamAuctionB5();
     return S.kind === 'bofp' ? teamAuctionCup() : individualAuction();
@@ -818,12 +830,14 @@
     root.innerHTML = `<div class="tn-bar"><button class="ib" data-tback aria-label="Назад">${ICO.back}</button><span class="ttl"><b>${esc(d.name)}</b></span>
       <span class="tn-bal">${tokens}<span class="balance glass num" aria-label="Баланс: 10 474 725 монет"><span>10,4 М</span><img src="${A}buffs/coin.webp" alt=""></span><button class="icon-btn avatar" data-tprof aria-label="Профиль">${AVATAR}</button></span></div>
       <div class="tn-scroll" id="tnScroll">${hero()}
-        <nav class="tn-tabs" role="tablist">${TABS().map(([k, l]) => `<button role="tab" data-ttab="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</nav>
+        <nav class="tn-tabs" role="tablist">${TABS().map(([k, l]) => `<button role="tab" data-ttab="${k}" aria-selected="${S.tab === k}">${l}${k === 'auction' ? aucBadge() : ''}</button>`).join('')}</nav>
         <div class="tn-pane">${body}</div></div>`;
     const n = q('#tnScroll');
     if (keep) n.scrollTop = stuck ? Math.max(q('.tn-hero').offsetHeight, top) : top;
     SNAP.last = n.scrollTop; onScroll(); bkInit();
     const tabs = q('.tn-tabs [aria-selected="true"]'); if (tabs) tabs.scrollIntoView({ block: 'nearest', inline: 'center' });
+    // a running auction's last day: its tab with the gavel and the countdown comes into view
+    const au = q('.tn-tabs .tn-aucd'); if (au && S.tab !== 'auction' && !keep) { const nav = q('.tn-tabs'), bt = au.closest('button'); nav.scrollLeft = Math.max(0, bt.offsetLeft + bt.offsetWidth - nav.clientWidth + 16); }
   }
   const SNAP = { last: 0 }; // the last scroll position seen by the hero snap; a redraw resets it
   function onScroll() { const sc = q('#tnScroll'), h = q('.tn-hero'); if (sc && h) q('#tn').classList.toggle('stuck', sc.scrollTop > h.offsetHeight - 10); }

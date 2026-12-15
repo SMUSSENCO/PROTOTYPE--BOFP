@@ -1042,7 +1042,7 @@ function bind() {
     // every tab icon plays its own vector animation on tap
     b.classList.remove('play'); void b.offsetWidth; b.classList.add('play');
     clearTimeout(b._anim); b._anim = setTimeout(() => b.classList.remove('play'), 1200);
-    if (!['cups', 'wallet', 'news'].includes(b.dataset.tab)) toast(`«${b.getAttribute('aria-label')}» — отдельный экран`);
+    if (!['cups', 'wallet', 'news', 'activity'].includes(b.dataset.tab)) toast(`«${b.getAttribute('aria-label')}» — отдельный экран`);
     // any tab goes to the start of that tab: every screen opened on top of it closes, the list goes to the top (owner 2026-12-12)
     [window.AR, window.PR, window.TR].forEach(x => x && x.close && x.close());
     if (window.MMAdmin && window.MMAdmin.close) window.MMAdmin.close();

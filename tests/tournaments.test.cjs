@@ -28,7 +28,7 @@ function serve() {
 
 const results = [];
 async function check(name, fn) {
-  try { await fn(); results.push(['ok', name]); } catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); }
+  try { await fn(); results.push(['ok', name]); } catch (e) { results.push(['FAIL', name, e.message.trim().split('\n').slice(0, 6).join(' ¶ ')]); }
 }
 
 (async () => {
@@ -592,7 +592,7 @@ async function check(name, fn) {
       await page.locator('#tnScroll').evaluate((e, y) => e.scrollTo(0, y), hh - 60); await page.waitForTimeout(900);
       assert.equal(await page.locator('#tnScroll').evaluate(e => e.scrollTop), 0, 'scrolled a little up, the hero opens again');
       await page.evaluate(() => TN.open({ kind: 'real', code: 'tur', tab: 'auction' })); await page.waitForTimeout(200);
-      assert.deepEqual((await page.locator('.tn-tabs button').allInnerTexts()).slice(0, 3), ['ТАБЛИЦА', 'КАЛЕНДАРЬ', 'РЕЙТИНГ И АУКЦИОН'], 'rating and auction right after the calendar');
+      assert.deepEqual((await page.locator('.tn-tabs button').allInnerTexts()).slice(0, 3).map(t => t.split('\n')[0].trim()), ['ТАБЛИЦА', 'КАЛЕНДАРЬ', 'РЕЙТИНГ И АУКЦИОН'], 'rating and auction right after the calendar (the last day of an auction adds its countdown)');
       assert.deepEqual(await page.locator('.tn-sub button').allInnerTexts().then(x => x.map(t => t.trim())), ['Рейтинг', 'Аукцион'], 'rating on the left, auction on the right');
       assert.equal(await page.locator('.rt-match .m .m-team').count(), 2, 'the round match in two lines');
       assert.equal(await page.locator('.rtg-r.me').count(), 1);
@@ -753,6 +753,50 @@ async function check(name, fn) {
       await page.locator('#news [data-nf="all"]').click();
       await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('#news').isVisible(), false, 'another tab leaves the news');
+    });
+
+    await check(`[${tag}] activity: Галеадор, ladder tickets, leaderboard and the summary table, Футбольный куш at 95 %, the quiz; the auction tab counts down its last day`, async () => {
+      await page.locator('[data-tab="activity"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#act').isVisible(), true, 'the activity tab opens its screen');
+      assert.ok(await page.locator('#act .me-bar .balance').count(), 'coins and avatar top right');
+      assert.equal(await page.locator('#act .ac-se').count(), 3, 'the season: matches, goals, assists');
+      assert.ok(await page.locator('#act .ac-gt.pen').count() >= 1, 'a passed level waits for its penalty');
+      const x = await page.evaluate(() => ACT.KUSH_X); assert.equal(x.length, 5, 'five points in the goal');
+      assert.ok(Math.abs(x.reduce((a, b) => a + b, 0) / 5 - 0.95) < 1e-9, 'a kick returns 95 % on average');
+      assert.ok(await page.locator('#act .ac-kush .ac-tmr').count(), 'the free kick counts down under its button');
+      await page.locator('#act [data-gal="bcl"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-lv').count(), 4, 'every level of the tournament');
+      await page.locator('#act [data-galpen]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#acPen').isVisible(), true, 'the penalty game opens');
+      assert.equal(await page.locator('#acPen .ac-sp').count(), 5);
+      await page.locator('#acPen .ac-sp').nth(2).click(); await page.waitForTimeout(900);
+      assert.equal(await page.locator('#acPen .ac-sp.win, #acPen .ac-sp.lose').count(), 1, 'the kicked point shows its result');
+      assert.equal(await page.locator('#acPen .ac-sp.shown').count(), 4, 'the other points open too');
+      await page.locator('#acPen [data-penx]').first().click(); await page.waitForTimeout(200);
+      await page.locator('#act [data-back]').click();
+      await page.locator('#act .ac-more[data-open="ladder"]').click(); await page.waitForTimeout(300);
+      assert.ok(await page.locator('#act .ac-tk').count() >= 4, 'active coupons as tickets');
+      assert.equal(await page.locator('#act .ac-tk').first().locator('.ac-tk-r').count(), 2, 'the match in two lines');
+      assert.ok(await page.locator('#act .ac-tk .ac-tmr').count() >= 1, 'a coupon that burns counts down under its button');
+      await page.locator('#act [data-open="hist"]').click(); await page.waitForTimeout(200);
+      assert.match(await page.locator('#act .ac-sc').innerText(), /12\.12[\s\S]*Проиграл/, 'history by short dates');
+      await page.locator('#act [data-back]').click(); await page.locator('#act [data-ltab="lb"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-rec').count(), 3, 'record holders: level, total level, accuracy');
+      await page.locator('#act .ac-rec[data-lbt="pct"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-t th.on').getAttribute('data-sort'), 'pct', 'the summary table sorted by the tapped record');
+      assert.equal(await page.locator('#act tr.me').count(), 1, 'your row in the table');
+      await page.locator('#act [data-back]').click(); await page.locator('#act [data-back]').click();
+      await page.locator('#act [data-quiz="path"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-cp').count(), 9, 'the career path');
+      await page.locator('#acGuess').fill('гирасси'); await page.locator('#act [data-qgo]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-try.ok').count(), 1, 'the right answer is accepted');
+      await page.locator('[data-tab="activity"]').click(); await page.waitForTimeout(200);
+      assert.equal(await page.locator('#act .ac-se').count(), 3, 'the tab goes back to its start');
+      await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
+      assert.equal(await page.locator('#act').isVisible(), false, 'another tab leaves the activity');
+      await page.evaluate(() => TN.open({ kind: 'real', code: 'bundesliga', tab: 'table' })); await page.waitForTimeout(300);
+      assert.match(await page.locator('#tn [data-ttab="auction"] .tn-aucd').innerText(), /^\d{2}:\d{2}:\d{2}$/, 'the auction tab: a gavel and a countdown in its last 24 hours');
+      await page.locator('#tn [data-tback]').click(); await page.waitForTimeout(200);
     });
 
     await check(`[${tag}] player rating and tennis rating: from «Все турниры»; detail by a swipe, the coefficient, two filter rows`, async () => {

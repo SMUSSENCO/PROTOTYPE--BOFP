@@ -725,7 +725,7 @@
       if (!b) return;
       // the portfolio tab always starts at its first screen
       if (b.dataset.tab === 'wallet') { S.tab = 'portfolio'; closeCard(); closeOrder(); closeTrade(); closePlayer(); closeModal(); show(true); const sc = q('#sxScroll'); if (sc) sc.scrollTop = 0; }
-      else if (b.dataset.tab === 'cups' || b.dataset.tab === 'news') show(false);
+      else if (b.dataset.tab === 'cups' || b.dataset.tab === 'news' || b.dataset.tab === 'activity') show(false);
     });
     const root = q('#stocks');
     root.addEventListener('click', e => {
