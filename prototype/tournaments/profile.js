@@ -168,19 +168,24 @@
 
   // the career tiles sit right in the header: only the roles the player has; tennis shows the racket rating
   const tile = r => `<button class="pf-ct ${r.k}" data-role="${r.k}"><small>${r.n}</small>${roleLogo(r)}<b>${esc(r.racket ? 'ATP' : r.v)}</b>${r.pwr ? plate(r.pwr) : r.racket ? `<span class="pf-rk num">${ICO.racket}${r.v.replace('№ ', '')}</span>` : ''}</button>`;
+  // header audit (owner 2026-12-16): PWR under the avatar; name, flag, followers and the date beside it; tokens and inventory next to
+  // the balance in the top bar; then the career tiles and a lower shelf with smaller trophies, more of them in view
   function header(P) {
     return `<header class="pf-hero" style="--pf-bg:${(BGS.find(b => b[0] === P.bg) || BGS[0])[2]}">
       <div class="pf-id">
-        <button class="pf-fr fr-${P.frame}" ${P.me ? 'data-edit' : ''} aria-label="${P.me ? 'Рамка, аватар и фон' : esc(P.name)}">${avImg(P.av)}${P.me ? `<span class="pf-ed">${ICO.edit}</span>` : ''}</button>
-        <div class="pf-who"><div class="pf-nmr"><h1><span class="nm">${esc(P.name)}</span>${FLAG_KZ}</h1><button class="pf-pwrb" data-radar aria-label="PWR ${P.pwr}: открыть радар">${plate(P.pwr, true)}</button></div>
-          <button class="pf-subs" data-soc="sub" aria-label="Подписчики: ${P.subs}">${ICO.subs}<b class="num">${N(P.subs)}</b></button></div>
-        <span class="pf-since num">${ICO.cal}${P.since}</span></div>
-      ${P.me ? `<div class="pf-wal"><button data-go="toast:Жетоны даются за результативные действия в игре">${ICO.bolt}<b class="num">${N(P.tokens[0])}</b><span class="sep"></span>${ICO.ring}<b class="num">${P.tokens[1]}</b></button><button data-go="toast:Инвентарь — игровые усилители">${ICO.bag}<b class="num">${P.inv}</b><small>инвентарь</small></button></div>`
-        : `<div class="pf-acts"><button class="pf-cta acc" data-follow>${P.friend ? ICO.check : ICO.add}${P.friend ? 'В друзьях' : 'В друзья'}</button><button class="pf-cta" data-follow2>Подписаться</button><button class="pf-cta" data-radar>${ICO.cmp}Сравнить PWR</button></div>`}
+        <div class="pf-avw"><button class="pf-fr fr-${P.frame}" ${P.me ? 'data-edit' : ''} aria-label="${P.me ? 'Рамка, аватар и фон' : esc(P.name)}">${avImg(P.av)}${P.me ? `<span class="pf-ed">${ICO.edit}</span>` : ''}</button>
+          <button class="pf-pwrb" data-radar aria-label="PWR ${P.pwr}: открыть радар">${plate(P.pwr, true)}</button></div>
+        <div class="pf-who"><h1><span class="nm">${esc(P.name)}</span>${FLAG_KZ}</h1>
+          <div class="pf-meta"><button class="pf-subs" data-soc="sub" aria-label="Подписчики: ${P.subs}">${ICO.subs}<b class="num">${N(P.subs)}</b></button><span class="pf-since num" aria-label="В игре с ${P.since}">${ICO.cal}${P.since}</span></div>
+</div></div>
+      ${P.me ? '' : `<div class="pf-acts"><button class="pf-cta acc" data-follow>${P.friend ? ICO.check : ICO.add}${P.friend ? 'В друзьях' : 'В друзья'}</button><button class="pf-cta" data-follow2>Подписаться</button><button class="pf-cta" data-radar>${ICO.cmp}Сравнить PWR</button></div>`}
       <div class="pf-ctr">${ROLES(P).filter(r => r.v).map(tile).join('')}</div>
       <div class="pf-shw"><button class="pf-shn num" data-tab2="cup">${TROPHIES.length} ${pl(TROPHIES.length, 'трофей', 'трофея', 'трофеев')}${ICO.right}</button>
         <div class="pf-shelf" id="pfShelf">${shelfOrder().map(({ t, i, top }) => `<button class="pf-tro ${t.t}" ${top ? 'data-top' : ''} data-hall="${i}" aria-label="${esc(t.n)}"><img src="${TIMG(t)}" alt="" draggable="false"></button>`).join('')}</div></div></header>`;
   }
+  // your tokens and inventory live next to the coin balance in the profile's top bar
+  const wallet = P => P && P.me ? `<span class="pf-tok"><button class="glass num" data-go="toast:Жетоны даются за результативные действия в игре" aria-label="Жетоны: ${P.tokens[0]} и ${P.tokens[1]}">${ICO.bolt}<b>${N(P.tokens[0])}</b><i></i>${ICO.ring}<b>${P.tokens[1]}</b></button><button class="glass num ib2" data-go="toast:Инвентарь — игровые усилители" aria-label="Инвентарь: ${P.inv}">${ICO.bag}<b>${P.inv}</b></button></span>` : '';
+
 
 
   function ovPane(P) {
@@ -239,14 +244,14 @@
   /* ---------- sub-screens: transfer → league → clubs ---------- */
   const LEAGUES = [['epl', 'Английская Премьер-лига', 19], ['laliga', 'Ла Лига', 20], ['seriea', 'Серия А', 20], ['bundesliga', 'Бундеслига', 18], ['ligue1', 'Лига 1', 18], ['ned', 'Эредивизи', 18], ['por', 'Лига Португалии', 18], ['tur', 'Суперлига', 18]];
   function transferHTML() {
-    return `<div class="pf-bar sub"><button class="pf-ib" data-back aria-label="Назад">${ICO.back}</button><span class="pf-ttl"><b>Трансфер</b><small>Фан-клуб</small></span>${meBar()}</div>
+    return `<div class="pf-bar sub"><button class="pf-ib" data-back aria-label="Назад">${ICO.back}</button><span class="pf-ttl"><b>Трансфер</b><small>Фан-клуб</small></span>${wallet(S.P)}${meBar()}</div>
       <div class="pf-sc"><p class="pf-cap">Сейчас играете как фанат</p><div class="pf-cur-c">${crest(ME.fanClub)}<span><small>Суперлига</small><b>${esc(ME.fanClub)}</b></span>${plate(59)}</div>
       <h3 class="pf-h">Выберите лигу</h3><div class="pf-list">${LEAGUES.map(([k, n, c]) => `<button class="pf-lr" data-league="${k}"><b>${esc(n)}</b><span class="num">${c}</span>${ICO.right}</button>`).join('')}</div></div>`;
   }
   function leagueHTML(code) {
     const L = LEAGUES.find(l => l[0] === code), comp = (REAL.competitions || {})[code] || {}, teams = [...new Set((Object.values(REAL.days || {}).flat()).filter(m => m.comp === code).flatMap(m => [m.home, m.away]))].slice(0, 20);
     const rows = teams.map(t => { const h = hash(t + 'fan'); return { t, price: 300000 + h % 11000000, n: 20 + h % 16, pwr: 30 + h % 60 }; }).sort((a, b) => b.price - a.price);
-    return `<div class="pf-bar sub"><button class="pf-ib" data-back aria-label="Назад">${ICO.back}</button><span class="pf-ttl"><b>${esc(L ? L[1] : comp.name || '')}</b><small>Фан-клубы</small></span>${meBar()}</div>
+    return `<div class="pf-bar sub"><button class="pf-ib" data-back aria-label="Назад">${ICO.back}</button><span class="pf-ttl"><b>${esc(L ? L[1] : comp.name || '')}</b><small>Фан-клубы</small></span>${wallet(S.P)}${meBar()}</div>
       <div class="pf-sc"><div class="pf-clh"><span>Фан-клуб</span><span>PWR</span><span>Цена</span><span>Игроки</span></div><div class="pf-list">${rows.map(r => `<button class="pf-cl" data-go="toast:Профиль фан-клуба «${esc(r.t)}» — следующий этап">${crest(r.t)}<b>${esc(r.t)}</b>${plate(r.pwr)}<span class="num pr">${N(r.price)}${COIN}</span><span class="num">${r.n}</span></button>`).join('') || '<p class="pf-cap">Клубы появятся вместе с календарём лиги</p>'}</div></div>`;
   }
 
@@ -286,7 +291,7 @@
     if (top) { el.innerHTML = top.k === 'transfer' ? transferHTML() : leagueHTML(top.code); return; }
     const sc = q('#pfScroll'), y = sc ? sc.scrollTop : 0;
     const body = { ov: ovPane, mt: mtPane, car: carPane, st: stPane, tr: trPane, cup: cupPane }[S.tab](P);
-    el.innerHTML = `<div class="pf-bar"><button class="pf-ib" data-pfclose aria-label="Назад">${ICO.back}</button><span class="pf-mini">${avImg(P.av)}<b>${esc(P.name)}</b>${plate(P.pwr)}</span>${meBar()}</div>
+    el.innerHTML = `<div class="pf-bar"><button class="pf-ib" data-pfclose aria-label="Назад">${ICO.back}</button><span class="pf-mini">${avImg(P.av)}<b>${esc(P.name)}</b>${plate(P.pwr)}</span>${wallet(P)}${meBar()}</div>
       <div class="pf-scroll" id="pfScroll">${header(P)}<nav class="pf-tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tab2="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</nav><div class="pf-pane">${body}</div></div>`;
     const n = q('#pfScroll');
     if (keep) n.scrollTop = y;
@@ -299,7 +304,7 @@
     const sh = q('#pfShelf'); if (!sh) return;
     const W = sh.clientWidth, c = sh.scrollLeft + W / 2, f = sh.firstElementChild, step = f ? f.offsetWidth + parseFloat(getComputedStyle(sh).columnGap || 0) : 120;
     sh.querySelectorAll('.pf-tro').forEach(b => { const k = Math.abs(b.offsetLeft + b.offsetWidth / 2 - c) / step;   // how many places from the middle
-      b.style.setProperty('--s', Math.max(0.38, 1 - 0.24 * k).toFixed(3)); b.style.setProperty('--o', Math.max(0.35, 1 - 0.22 * k).toFixed(3)); });
+      b.style.setProperty('--s', Math.max(0.5, 1 - 0.13 * k).toFixed(3)); b.style.setProperty('--o', Math.max(0.45, 1 - 0.14 * k).toFixed(3)); });
   }
   function shelfInit(keep) {
     const sh = q('#pfShelf'); if (!sh) return;

@@ -50,9 +50,9 @@
 - Футбольный куш: one free kick a day (1 000 coins), then the player's own stake; 5 points hide ×0, ×0,4, ×1,1, ×1,25, ×2 — 95 % return per kick on average (5 % to us).
 
 ## Profile
-- Header: framed avatar left; name, flag and PWR on a green plate in one line (tap → PWR radar), followers only (with their icon); account date bottom right. No «alliance · team» line: the career tiles (alliance squad, team, fan club, national team, ATP with the racket rating, ATP pair, mixed — only those the player has) sit in the header instead.
-- Your own profile: tokens and inventory right in the header.
-- The trophy shelf (owner's art in `assets/profile/trophies`): a swipeable coverflow, the most valuable in the middle and tallest, each next one lower, wide gaps, standing on one line with room between them; a tap on any trophy opens the hall of fame.
+- Header: framed avatar left with PWR on a green plate under it (tap → PWR radar); name and flag, then followers (with their icon) and the account date in one line beside it. No «alliance · team» line: the career tiles (alliance squad, team, fan club, national team, ATP with the racket rating, ATP pair, mixed — only those the player has) sit in the header instead.
+- Your own profile: tokens and inventory next to the coin balance in the profile's top bar.
+- The trophy shelf (owner's art in `assets/profile/trophies`): a swipeable coverflow of small trophies, five or more in view, the most valuable in the middle and tallest, each next one lower, standing on one line with room between them; a tap on any trophy opens the hall of fame.
 - Tabs under the header: Обзор, Матчи, Карьера, Статистика, Турниры, Трофеи. The calendar is the first block of «Обзор».
 - A player's matches as in FlashScore: date, the two teams in two lines (the player's side bold), what the player did (goal and assist icons, rating plate), the score, a В/Н/П square, and a thin outline in the result's colour (green, yellow, red; red for live).
 - Coins and the portfolio are not repeated in the profile (header balance, «Портфель» tab); tokens and inventory only in your own profile.

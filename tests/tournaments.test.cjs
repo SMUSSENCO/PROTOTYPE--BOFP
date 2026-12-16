@@ -814,8 +814,8 @@ async function check(name, fn) {
       assert.equal(await page.locator('.pf-pane .pf-fx').first().locator('.tm').count(), 2, 'matches in two lines');
       assert.ok(await page.locator('.pf-pane .pf-fx.w .rs').count() && await page.locator('.pf-pane .pf-fx .pf-evi').count(), 'the result and what the player did, as in FlashScore');
       assert.ok(await page.locator('.pf-hero .pf-ct').count() >= 5, 'the career tiles in the header');
-      assert.equal(await page.locator('.pf-nmr .pf-pwr').count(), 1, 'PWR right by the name');
-      assert.equal(await page.locator('.pf-hero .pf-wal button').count(), 2, 'your tokens and inventory at the top');
+      assert.equal(await page.locator('.pf-avw .pf-pwr').count(), 1, 'PWR under the avatar');
+      assert.equal(await page.locator('#prof .pf-bar .pf-tok button').count(), 2, 'your tokens and inventory next to the balance');
       await page.locator('.pf-tabs [data-tab2="car"]').click(); await page.waitForTimeout(200);
       assert.equal(await page.locator('.pf-chips .pf-chip').count(), 7, 'seven roles in the career');
       await page.locator('[data-transfer]').click(); await page.waitForTimeout(200);
@@ -830,7 +830,7 @@ async function check(name, fn) {
       await page.locator('[data-tab="news"]').click(); await page.waitForTimeout(300);
       await page.locator('#news [data-prof="Мира Ветрова"]').click(); await page.waitForTimeout(300);
       assert.match(await page.locator('.pf-hero h1').innerText(), /Мира Ветрова/, "a friend's profile");
-      assert.equal(await page.locator('.pf-wal').count(), 0, "no wallet in someone else's profile");
+      assert.equal(await page.locator('#prof .pf-tok').count(), 0, "no wallet in someone else's profile");
       assert.ok(await page.locator('.pf-acts [data-follow]').count(), 'add to friends');
       await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
     });
