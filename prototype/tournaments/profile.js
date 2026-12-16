@@ -53,7 +53,7 @@
       alliance: ['Eastern Green', 'Northern Blue', 'Southern Red', 'Western Yellow'][h % 4], team: 'Жили-Были', fan: ['Фенербахче', 'Бенфика', 'Аякс', 'Порту'][h % 4], nat: ['Испания', 'Италия', 'Германия'][h % 3],
       atp: 200 + h % 900, pair: ME_NAME, mixed: 'Тимур Юсупов', friend: name === 'Мира Ветрова' };
   }
-  const plate = v => `<span class="pf-pwr num"><i>PWR</i>${v}</span>`;
+  const plate = (v, big) => `<span class="pf-pwr num ${big ? 'big' : ''}"><i>PWR</i>${v}</span>`;
   const avImg = (src, alt = '') => `<img src="${src}" alt="${esc(alt)}">`;
 
   /* ---------- career: who the player plays for ---------- */
@@ -72,31 +72,41 @@
   const roleLogo = r => r.racket ? `<span class="pf-rl ic">${ICO.racket}</span>` : r.person ? `<span class="pf-rl"><span class="pf-ini" style="--h:${hash(r.v) % 360}">${ini(r.v)}</span></span>` : `<span class="pf-rl">${crest(r.v)}</span>`;
 
   /* ---------- matches: the player's calendar across every role ---------- */
+  // `my` — the player's side; g / a — their goals and assists; r — their rating (owner 2026-12-16: show what the player did)
+  const B5L = `${A}green-big-5-logo.webp`, BCL = `${A}bofp-champions-league-logo.webp`;
   const MATCHES = [
-    { s: 'live', min: "67'", role: 'Фан-клуб', comp: 'Суперлига · 16-й тур', home: 'Галатасарай', away: 'Фенербахче', sc: [1, 0] },
-    { s: 'next', t: 'сегодня, 21:00', d: '15.12', role: 'Команда', comp: 'Green BIG 5 · Лига 2 · 11-й тур', home: 'Ұлы жүз', away: 'Жили-Были', go: 'tn:big5:g5:cal' },
-    { s: 'next', t: '18.12, 21:45', d: '18.12', role: 'Сборная', comp: 'BofP National teams · 3-й тур', home: 'Франция', away: 'Бельгия' },
-    { s: 'next', t: '19.12, 14:00', d: '19.12', role: 'ATP пара', comp: 'ATP · пары · 1/8', home: 'Смусенко / Рамазанов', away: 'Ким / Ли', tennis: true },
-    { s: 'done', d: '14.12', role: 'Команда', comp: 'Green BIG 5 · Лига 2 · 10-й тур', home: 'Ұлы жүз', away: 'Жили-Были', sc: [2, 1], r: 8.1, go: 'tn:big5:g5:cal' },
-    { s: 'done', d: '13.12', role: 'Фан-клуб', comp: 'Суперлига · 15-й тур', home: 'Бешикташ', away: 'Галатасарай', sc: [1, 3], r: 7.4 },
-    { s: 'done', d: '11.12', role: 'Микст', comp: 'Микст · 1/4', home: 'Смусенко / Ветрова', away: 'Орлов / Ли', sc: [2, 1], r: 6.6, tennis: true },
-    { s: 'done', d: '07.12', role: 'Сборная', comp: 'BofP National teams · 2-й тур', home: 'Италия', away: 'Франция', sc: [1, 1], r: 5.5 },
+    { s: 'live', min: "67'", comp: 'Суперлига · 16-й тур', crestOf: 'Галатасарай', home: 'Галатасарай', away: 'Фенербахче', sc: [1, 0], my: 0, g: 1 },
+    { s: 'next', t: '21:00', d: '16.12', comp: 'Green BIG 5 · Лига 2 · 11-й тур', logo: B5L, home: 'Ұлы жүз', away: 'Жили-Были', my: 0, go: 'tn:big5:g5:cal' },
+    { s: 'next', t: '21:45', d: '18.12', comp: 'BofP National teams · 3-й тур', crestOf: 'Франция', home: 'Франция', away: 'Бельгия', my: 0 },
+    { s: 'next', t: '14:00', d: '19.12', comp: 'ATP · пары · 1/8', racket: true, home: 'Смусенко / Рамазанов', away: 'Ким / Ли', tennis: true, my: 0 },
+    { s: 'done', d: '14.12', comp: 'Green BIG 5 · Лига 2 · 10-й тур', logo: B5L, home: 'Ұлы жүз', away: 'Жили-Были', sc: [2, 1], my: 0, g: 1, r: 8.1, go: 'tn:big5:g5:cal' },
+    { s: 'done', d: '13.12', comp: 'Суперлига · 15-й тур', crestOf: 'Галатасарай', home: 'Бешикташ', away: 'Галатасарай', sc: [1, 3], my: 1, a: 1, r: 7.4 },
+    { s: 'done', d: '11.12', comp: 'Микст · 1/4', racket: true, home: 'Смусенко / Ветрова', away: 'Орлов / Ли', sc: [2, 1], my: 0, r: 6.6, tennis: true },
+    { s: 'done', d: '07.12', comp: 'BofP National teams · 2-й тур', crestOf: 'Франция', home: 'Италия', away: 'Франция', sc: [1, 1], my: 1, r: 5.5 },
+    { s: 'done', d: '05.12', comp: 'Green BIG 5 · Лига 2 · 9-й тур', logo: B5L, home: 'Ұлы жүз', away: 'Огнестрелы', sc: [0, 2], my: 0, r: 4.6 },
+    { s: 'done', d: '03.12', comp: 'BofP Champions League · 4-й квал. раунд', logo: BCL, home: 'TOMSK', away: 'Ұлы жүз', sc: [2, 3], my: 1, g: 2, a: 1, r: 9.2, go: 'tn:bofp:bcl:cal' },
   ];
   const tcr = (n, ten) => ten ? `<span class="crest pf-tn" style="--h:${hash(n) % 360}" aria-hidden="true">${ini(n.split(' / ')[0])}</span>` : crest(n);
   // someone else's calendar shows their clubs in place of yours
-  const theirs = m => { const P = S.P; if (!P || P.me) return m; const sw = { [ME.fanClub]: P.fan, 'Франция': P.nat, 'Смусенко / Рамазанов': `${P.name.split(' ')[1] || P.name} / Смусенко`, 'Смусенко / Ветрова': `Юсупов / ${P.name.split(' ')[1] || P.name}` };
+  const theirs = m => { const P = S.P; if (!P || P.me) return m; if (m.crestOf === ME.fanClub) m = { ...m, crestOf: P.fan }; const sw = { [ME.fanClub]: P.fan, 'Франция': P.nat, 'Смусенко / Рамазанов': `${P.name.split(' ')[1] || P.name} / Смусенко`, 'Смусенко / Ветрова': `Юсупов / ${P.name.split(' ')[1] || P.name}` };
     let h = sw[m.home] || m.home, a = sw[m.away] || m.away;
     if (h === a) { if (sw[m.home]) a = m.home; else h = m.away; }   // their club met yours: keep both sides distinct
     return { ...m, home: h, away: a }; };
+  const EVI = { g: `<img class="pf-evi" width="14" height="14" src="${A}icons/goal.png" alt="Голы">`, a: `<img class="pf-evi" width="13" height="13" src="${A}icons/assist.png" alt="Ассисты">` };
+  // a match as in FlashScore: date, the two teams in two lines, what the player did, the score, the result; a thin outline in the result's colour
   function match(m0) {
-    const m = theirs(m0);
+    const m = theirs(m0), my = m.my || 0;
+    const res = m.s === 'done' ? (m.sc[my] > m.sc[1 - my] ? 'w' : m.sc[my] < m.sc[1 - my] ? 'l' : 'd') : m.s;
     const lost = k => m.s === 'done' && m.sc[k] < m.sc[1 - k];
-    const time = m.s === 'live' ? `<span class="m-time live num"><i></i>${m.min}</span>` : m.s === 'done' ? `<span class="m-time dated num"><b>${m.d}</b></span>` : `<span class="m-time dated num"><b>${m.d}</b>${esc(m.t.split(', ')[1] || '')}</span>`;
-    const team = (n, k) => `<div class="m-team ${lost(k) ? 'lose' : ''}">${tcr(n, m.tennis)}<span class="nm">${esc(n)}</span></div>`;
-    const sc = m.sc ? `<div class="m-sc num ${m.s}"><span class="${lost(0) ? 'lose' : ''}">${m.sc[0]}</span><span class="${lost(1) ? 'lose' : ''}">${m.sc[1]}</span></div>` : '';
-    return `<div class="pf-mc" ${m.go ? `data-go="${m.go}"` : 'data-go="toast:Экран матча появится позже"'}><div class="pf-mh"><span class="rl">${esc(m.role)}</span><span class="cp">${esc(m.comp)}</span>${m.r ? ratingBadge(m.r, true) : ''}</div>
-      <div class="m ${m.s === 'next' ? 'sched' : m.s} pf-m">${time}<div class="m-teams">${team(m.home, 0)}${team(m.away, 1)}</div>${sc}</div></div>`;
+    const time = m.s === 'live' ? `<span class="dt live num"><i></i>${m.min}</span>` : m.s === 'done' ? `<span class="dt num">${m.d}</span>` : `<span class="dt num">${m.d}<b>${esc(m.t)}</b></span>`;
+    const team = (n, k) => `<div class="tm ${lost(k) ? 'lose' : ''} ${k === my ? 'mine' : ''}">${tcr(n, m.tennis)}<span class="nm">${esc(n)}</span></div>`;
+    const did = `${m.g ? `<span class="ev">${EVI.g}${m.g > 1 ? `<i class="num">${m.g}</i>` : ''}</span>` : ''}${m.a ? `<span class="ev">${EVI.a}${m.a > 1 ? `<i class="num">${m.a}</i>` : ''}</span>` : ''}${m.r ? ratingBadge(m.r, true) : ''}`;
+    const sc = m.sc ? `<div class="sc num">${m.sc.map((v, k) => `<span class="${lost(k) ? 'lose' : ''}">${v}</span>`).join('')}</div>` : '<div class="sc"></div>';
+    const lg = m.logo ? `<img src="${m.logo}" alt="">` : m.racket ? ICO.racket : m.crestOf ? crest(m.crestOf) : '';
+    return `<div class="pf-fx ${res}" ${m.go ? `data-go="${m.go}"` : 'data-go="toast:Экран матча появится позже"'}><div class="cp"><span class="lg">${lg}</span><span class="cn">${esc(m.comp)}</span></div>
+      <div class="row">${time}<div class="tms">${team(m.home, 0)}${team(m.away, 1)}</div><div class="did">${did}</div>${sc}${res === 'w' || res === 'd' || res === 'l' ? `<span class="rs ${res}">${{ w: 'В', d: 'Н', l: 'П' }[res]}</span>` : '<span class="rs"></span>'}</div></div>`;
   }
+
 
   /* ---------- statistics ---------- */
   const STAT = {
@@ -156,31 +166,29 @@
   const TABS = [['ov', 'Обзор'], ['mt', 'Матчи'], ['car', 'Карьера'], ['st', 'Статистика'], ['tr', 'Турниры'], ['cup', 'Трофеи']];
   const S = { P: null, tab: 'ov', role: 'fan', sport: 'fb', tseason: 'all', tsport: 'all', stack: [], hall: 0 };
 
+  // the career tiles sit right in the header: only the roles the player has; tennis shows the racket rating
+  const tile = r => `<button class="pf-ct ${r.k}" data-role="${r.k}"><small>${r.n}</small>${roleLogo(r)}<b>${esc(r.racket ? 'ATP' : r.v)}</b>${r.pwr ? plate(r.pwr) : r.racket ? `<span class="pf-rk num">${ICO.racket}${r.v.replace('№ ', '')}</span>` : ''}</button>`;
   function header(P) {
     return `<header class="pf-hero" style="--pf-bg:${(BGS.find(b => b[0] === P.bg) || BGS[0])[2]}">
       <div class="pf-id">
         <button class="pf-fr fr-${P.frame}" ${P.me ? 'data-edit' : ''} aria-label="${P.me ? 'Рамка, аватар и фон' : esc(P.name)}">${avImg(P.av)}${P.me ? `<span class="pf-ed">${ICO.edit}</span>` : ''}</button>
-        <div class="pf-who"><h1>${esc(P.name)} ${FLAG_KZ}</h1>
-          <button class="pf-pwrb" data-radar aria-label="PWR ${P.pwr}: открыть радар">${plate(P.pwr)}</button>
-          <span class="pf-aff">${esc(P.alliance)} · ${esc(P.team)}</span>
-          <button class="pf-subs" data-soc="sub" aria-label="Подписчики: ${P.subs}">${ICO.subs}<b class="num">${N(P.subs)}</b></button></div><span class="pf-since num">${ICO.cal}${P.since}</span></div>
-      ${P.me ? '' : `<div class="pf-acts"><button class="pf-cta acc" data-follow>${P.friend ? ICO.check : ICO.add}${P.friend ? 'В друзьях' : 'В друзья'}</button><button class="pf-cta" data-follow2>Подписаться</button><button class="pf-cta" data-radar>${ICO.cmp}Сравнить PWR</button></div>`}
+        <div class="pf-who"><div class="pf-nmr"><h1><span class="nm">${esc(P.name)}</span>${FLAG_KZ}</h1><button class="pf-pwrb" data-radar aria-label="PWR ${P.pwr}: открыть радар">${plate(P.pwr, true)}</button></div>
+          <button class="pf-subs" data-soc="sub" aria-label="Подписчики: ${P.subs}">${ICO.subs}<b class="num">${N(P.subs)}</b></button></div>
+        <span class="pf-since num">${ICO.cal}${P.since}</span></div>
+      ${P.me ? `<div class="pf-wal"><button data-go="toast:Жетоны даются за результативные действия в игре">${ICO.bolt}<b class="num">${N(P.tokens[0])}</b><span class="sep"></span>${ICO.ring}<b class="num">${P.tokens[1]}</b></button><button data-go="toast:Инвентарь — игровые усилители">${ICO.bag}<b class="num">${P.inv}</b><small>инвентарь</small></button></div>`
+        : `<div class="pf-acts"><button class="pf-cta acc" data-follow>${P.friend ? ICO.check : ICO.add}${P.friend ? 'В друзьях' : 'В друзья'}</button><button class="pf-cta" data-follow2>Подписаться</button><button class="pf-cta" data-radar>${ICO.cmp}Сравнить PWR</button></div>`}
+      <div class="pf-ctr">${ROLES(P).filter(r => r.v).map(tile).join('')}</div>
       <div class="pf-shw"><button class="pf-shn num" data-tab2="cup">${TROPHIES.length} ${pl(TROPHIES.length, 'трофей', 'трофея', 'трофеев')}${ICO.right}</button>
         <div class="pf-shelf" id="pfShelf">${shelfOrder().map(({ t, i, top }) => `<button class="pf-tro ${t.t}" ${top ? 'data-top' : ''} data-hall="${i}" aria-label="${esc(t.n)}"><img src="${TIMG(t)}" alt="" draggable="false"></button>`).join('')}</div></div></header>`;
   }
 
+
   function ovPane(P) {
-    const live = MATCHES.filter(m => m.s === 'live'), next = MATCHES.filter(m => m.s === 'next').slice(0, 2), done = MATCHES.filter(m => m.s === 'done').slice(0, 2);
-    const roles = ROLES(P);
+    const live = MATCHES.filter(m => m.s === 'live'), next = MATCHES.filter(m => m.s === 'next').slice(0, 2), done = MATCHES.filter(m => m.s === 'done').slice(0, 4);
     const st = STAT.fb;
     return `<div class="pf-h2"><h2>Календарь</h2><button class="pf-more" data-tab2="mt">Все матчи ›</button></div>
       <div class="pf-list">${[...live, ...next].map(match).join('')}</div>
       <h3 class="pf-h">Последние</h3><div class="pf-list">${done.map(match).join('')}</div>
-      <div class="pf-h2"><h2>Карьера</h2><button class="pf-more" data-tab2="car">${P.me ? 'Управление и трансферы' : 'Подробнее'} ›</button></div>
-      <div class="pf-roles">${roles.map(r => `<button class="pf-rc" data-role="${r.k}">${roleLogo(r)}<small>${r.n}</small><b>${esc(r.v)}</b>${r.pwr ? plate(r.pwr) : ''}</button>`).join('')}</div>
-      ${P.me ? `<div class="pf-h2"><h2>Кошелёк</h2></div><div class="pf-assets">
-        <button class="pf-as" data-go="toast:Жетоны даются за результативные действия в игре"><span class="ic">${ICO.bolt}</span><span><small>Жетоны</small><b class="num">${N(P.tokens[0])}<i>${ICO.ring}${P.tokens[1]}</i></b></span></button>
-        <button class="pf-as" data-go="toast:Инвентарь — игровые усилители"><span class="ic">${ICO.bag}</span><span><small>Инвентарь</small><b class="num">${P.inv}</b></span></button></div>` : ''}
       <div class="pf-h2"><h2>Сезон</h2><button class="pf-more" data-tab2="st">Статистика ›</button></div>
       <div class="pf-sum"><div class="pf-rdw">${radar(st.axes, st.v)}<span class="pf-avg"><i>AVG</i>${st.avg}</span></div><div class="nums">${st.tot.slice(1, 4).map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join('')}</div></div>
       ${wdlBar(st.wdl)}
@@ -289,9 +297,9 @@
   let shelfX = null;
   function shelfLayout() {
     const sh = q('#pfShelf'); if (!sh) return;
-    const W = sh.clientWidth, c = sh.scrollLeft + W / 2;
-    sh.querySelectorAll('.pf-tro').forEach(b => { const d = Math.min(1, Math.abs(b.offsetLeft + b.offsetWidth / 2 - c) / (W * 0.55));
-      b.style.setProperty('--s', (1 - d * 0.52).toFixed(3)); b.style.setProperty('--o', (1 - d * 0.45).toFixed(3)); });
+    const W = sh.clientWidth, c = sh.scrollLeft + W / 2, f = sh.firstElementChild, step = f ? f.offsetWidth + parseFloat(getComputedStyle(sh).columnGap || 0) : 120;
+    sh.querySelectorAll('.pf-tro').forEach(b => { const k = Math.abs(b.offsetLeft + b.offsetWidth / 2 - c) / step;   // how many places from the middle
+      b.style.setProperty('--s', Math.max(0.38, 1 - 0.24 * k).toFixed(3)); b.style.setProperty('--o', Math.max(0.35, 1 - 0.22 * k).toFixed(3)); });
   }
   function shelfInit(keep) {
     const sh = q('#pfShelf'); if (!sh) return;
@@ -299,7 +307,15 @@
     sh.scrollLeft = keep && shelfX != null ? shelfX : mid.offsetLeft + mid.offsetWidth / 2 - sh.clientWidth / 2;
     shelfLayout();
     sh.addEventListener('scroll', () => { shelfX = sh.scrollLeft; requestAnimationFrame(shelfLayout); }, { passive: true });
+    // a mouse can drag the shelf too; a drag is not a tap
+    sh.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; DRAG.sh = sh; DRAG.x0 = e.clientX; DRAG.s0 = sh.scrollLeft; DRAG.moved = false; sh.classList.add('drag'); });
+    sh.addEventListener('click', e => { if (DRAG.moved) { e.stopPropagation(); e.preventDefault(); DRAG.moved = false; } }, true);
   }
+  const DRAG = { sh: null, x0: null, s0: 0, moved: false };
+  window.addEventListener('pointermove', e => { const D = DRAG; if (D.x0 == null) return; const dx = e.clientX - D.x0; if (Math.abs(dx) > 4) D.moved = true; D.sh.scrollLeft = D.s0 - dx; });
+  window.addEventListener('pointerup', () => { const D = DRAG, sh = D.sh; if (D.x0 == null || !sh) return; D.x0 = null; sh.classList.remove('drag');
+    const W = sh.clientWidth, c = sh.scrollLeft + W / 2; let best = null, bd = 1e9; sh.querySelectorAll('.pf-tro').forEach(b => { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - c); if (d < bd) { bd = d; best = b; } });
+    if (best) sh.scrollTo({ left: best.offsetLeft + best.offsetWidth / 2 - W / 2, behavior: 'smooth' }); });
   function onScroll() { const sc = q('#pfScroll'), h = q('.pf-hero'); if (sc && h) q('#prof').classList.toggle('stuck', sc.scrollTop >= h.offsetHeight - 60); }
   function setTab(k) {
     S.tab = k; draw(true);
