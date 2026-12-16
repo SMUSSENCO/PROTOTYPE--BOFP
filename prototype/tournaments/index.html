@@ -1863,7 +1863,7 @@ tr.flash td,.flash{animation:rowFlash 1.4s ease-out}
 .pf-ttl{flex:1;min-width:0;display:flex;flex-direction:column}.pf-ttl b{font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-ttl small{font-size:12px;color:var(--text-3)}
 .pf-scroll,.pf-sc{flex:1;overflow-y:auto;scrollbar-width:none}.pf-scroll::-webkit-scrollbar,.pf-sc::-webkit-scrollbar{display:none}
 .pf-sc{padding:0 var(--gutter) calc(96px + env(safe-area-inset-bottom,0px))}
-.pf-pane{padding:0 var(--gutter) calc(96px + env(safe-area-inset-bottom,0px))}
+.pf-pane{min-height:calc(100dvh - 98px - env(safe-area-inset-top,0px));padding:0 var(--gutter) calc(96px + env(safe-area-inset-bottom,0px))}
 /* the header: compact, the trophy shelf along its bottom edge */
 .pf-hero{position:relative;padding:calc(env(safe-area-inset-top,0px) + 58px) var(--gutter) 0;color:#fff;background:var(--pf-bg);isolation:isolate}
 .pf-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.15) 40%,rgba(0,0,0,.7))}
@@ -1876,20 +1876,24 @@ tr.flash td,.flash{animation:rowFlash 1.4s ease-out}
 .fr-green{--fr:linear-gradient(140deg,#5BD47A,#1B6B35)}
 .fr-thin{--fr:rgba(255,255,255,.35);padding:2px}
 .pf-ed{position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bg);border:1px solid var(--line-2);color:var(--text)}.pf-ed svg{width:15px;height:15px}
-.pf-who{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.pf-who{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-bottom:4px}
 .pf-who h1{display:flex;align-items:center;gap:8px;margin:0;font-size:21px;line-height:1.15;font-weight:800;letter-spacing:-.01em}
 .pf-flag{flex:none;width:22px;height:15px}
 .pf-pwr{display:inline-flex;align-items:baseline;gap:3px;padding:3px 8px;border-radius:8px;background:#3FB950;color:#fff;font-size:15px;font-weight:900;font-style:italic;line-height:1.1}
 .pf-pwr i{font-size:10px;font-weight:900;letter-spacing:.04em}
 .pf-pwrb{padding:0}
 .pf-aff{font-size:12.5px;color:rgba(255,255,255,.78)}
-.pf-soc{display:flex;gap:12px}.pf-soc button{font-size:12.5px;color:rgba(255,255,255,.78);min-height:28px}.pf-soc b{color:#fff;font-weight:800}
+.pf-subs{display:inline-flex;align-items:center;gap:6px;min-height:30px;font-size:14px;color:rgba(255,255,255,.85)}.pf-subs svg{width:20px;height:20px}.pf-subs b{font-weight:800;color:#fff}
 .pf-acts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
 .pf-hero .pf-cta{color:#fff;border-color:rgba(255,255,255,.35);background:rgba(0,0,0,.25)}.pf-hero .pf-cta.acc{border-color:#FFD23F;color:#FFD23F}
-.pf-since{position:absolute;right:var(--gutter);bottom:62px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:rgba(255,255,255,.7)}.pf-since svg{width:13px;height:13px}
-.pf-shelf{position:relative;display:flex;align-items:flex-end;width:calc(100% + 2 * var(--gutter));margin:12px calc(-1 * var(--gutter)) 0;height:56px;padding:0 var(--gutter) 6px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.55));border-bottom:2px solid rgba(255,210,63,.45)}
-.pf-shelf img{height:46px;width:auto;margin-right:-2px;filter:drop-shadow(0 4px 4px rgba(0,0,0,.6))}
-.pf-shelf .n{margin-left:auto;display:inline-flex;align-items:center;gap:2px;align-self:center;font-size:13px;font-weight:800;color:#FFD23F}.pf-shelf .n svg{width:16px;height:16px}
+.pf-id{position:relative}.pf-since{position:absolute;right:0;bottom:0;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:rgba(255,255,255,.7)}.pf-since svg{width:13px;height:13px}
+/* the trophy shelf: a coverflow, the middle one biggest, the others smaller towards the edges, all standing on one line */
+.pf-shw{position:relative;margin:10px calc(-1 * var(--gutter)) 0}
+.pf-shn{position:absolute;right:var(--gutter);top:-2px;z-index:2;display:inline-flex;align-items:center;gap:2px;min-height:28px;font-size:12.5px;font-weight:800;color:#FFD23F}.pf-shn svg{width:15px;height:15px}
+.pf-shelf{display:flex;align-items:flex-end;gap:20px;height:150px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 calc(50% - 38px) 10px;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.6));border-bottom:2px solid rgba(255,210,63,.4)}
+.pf-shelf::-webkit-scrollbar{display:none}
+.pf-tro{flex:none;width:76px;height:128px;padding:0;display:flex;align-items:flex-end;justify-content:center;scroll-snap-align:center;transform:scale(var(--s,1));transform-origin:50% 100%;opacity:var(--o,1);transition:transform .12s linear,opacity .12s linear}
+.pf-tro img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(0,0,0,.6));-webkit-user-drag:none;user-select:none}
 .pf-tabs{position:sticky;top:calc(env(safe-area-inset-top,0px) + 52px);z-index:3;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;padding:0 var(--gutter);background:var(--bg);border-bottom:1px solid var(--line)}
 .pf-tabs::-webkit-scrollbar{display:none}
 .pf-tabs button{position:relative;flex:none;min-height:46px;padding:0 11px;font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2);white-space:nowrap}

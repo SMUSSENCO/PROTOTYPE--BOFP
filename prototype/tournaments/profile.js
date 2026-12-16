@@ -30,6 +30,7 @@
     ball: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m12 7.6 3.1 2.3-1.2 3.7h-3.8l-1.2-3.7z"/></svg>',
     racket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><ellipse cx="14" cy="9" rx="5.5" ry="6" transform="rotate(35 14 9)"/><path d="m10 13.5-6 6.5"/><circle cx="6" cy="6" r="1.6"/></svg>',
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    subs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.6"/><path d="M2.8 19.5c.4-3.4 3-5.6 6.2-5.6 1.4 0 2.6.4 3.6 1.1"/><path d="M15.6 18.2v-2.6a2.9 2.9 0 0 1 5.8 0v2.6l1 1.3h-7.8z"/><path d="M17.6 21.2h1.8"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>',
   };
 
@@ -84,7 +85,9 @@
   const tcr = (n, ten) => ten ? `<span class="crest pf-tn" style="--h:${hash(n) % 360}" aria-hidden="true">${ini(n.split(' / ')[0])}</span>` : crest(n);
   // someone else's calendar shows their clubs in place of yours
   const theirs = m => { const P = S.P; if (!P || P.me) return m; const sw = { [ME.fanClub]: P.fan, 'Франция': P.nat, 'Смусенко / Рамазанов': `${P.name.split(' ')[1] || P.name} / Смусенко`, 'Смусенко / Ветрова': `Юсупов / ${P.name.split(' ')[1] || P.name}` };
-    return { ...m, home: sw[m.home] || m.home, away: sw[m.away] || m.away }; };
+    let h = sw[m.home] || m.home, a = sw[m.away] || m.away;
+    if (h === a) { if (sw[m.home]) a = m.home; else h = m.away; }   // their club met yours: keep both sides distinct
+    return { ...m, home: h, away: a }; };
   function match(m0) {
     const m = theirs(m0);
     const lost = k => m.s === 'done' && m.sc[k] < m.sc[1 - k];
@@ -128,31 +131,42 @@
   ];
 
   /* ---------- trophies ---------- */
+  // the owner's trophy art (assets/profile/trophies); `v` — how valuable: the most valuable stands in the middle of the shelf
+  const T_TIER = { leg: ['Легенда · ур. 6', 6], gold: ['Золото · ур. 4', 4], sil: ['Серебро · ур. 3', 3] };
   const TROPHIES = [
-    { n: 'Alliance Champions League 11.23', tier: 'Золото · ур. 4', img: 'cup-gold1', d: '26.11.23', team: 'TOMSK', fin: ['TOMSK', 'Горячие Головы', 6, 2], go: 'tn:bofp:acl:table' },
-    { n: 'BIG 5+ · Лига 1 · 10.21', tier: 'Золото · ур. 4', img: 'cup-gold2', d: '01.11.21', team: 'TOMSK', fin: ['TOMSK', 'Жили-Были', 3, 1], go: 'tn:big5:g5:table' },
-    { n: 'Big Euro 2020', tier: 'Легенда · ур. 6', img: 'cup-legend', d: '12.07.21', team: 'TOMSK', fin: ['TOMSK', 'Стратегический запас', 2, 1], legend: true },
-    { n: 'BIG 5 · Лига 1 · 05.21', tier: 'Золото · ур. 4', img: 'cup-gold1', d: '24.05.21', team: 'TOMSK', fin: ['Ұлы жүз', 'TOMSK', 0, 2] },
-    { n: 'BIG 5 · Лига 1 · 02.21', tier: 'Золото · ур. 4', img: 'cup-gold2', d: '01.03.21', team: 'TOMSK', fin: ['TOMSK', 'Огнестрелы', 4, 3] },
-    { n: 'BofP: Кубок Короля', tier: 'Серебро · ур. 3', img: 'cup-silver', d: '18.04.21', team: 'Вильярреал', fin: ['Вильярреал', 'Севилья', 2, 0], silver: true },
-  ];
+    { n: 'BofP Champions League 05.25', t: 'leg', img: 'champions-league', d: '31.05.25', team: 'Ұлы жүз', fin: ['Ұлы жүз', 'TOMSK', 3, 2], go: 'tn:bofp:bcl:table' },
+    { n: 'BofP World Cup 2022', t: 'leg', img: 'world-cup', d: '18.12.22', team: 'Франция', fin: ['Франция', 'Италия', 2, 1] },
+    { n: 'Alliance Champions League 11.23', t: 'gold', img: 'alliance-champions-league', d: '26.11.23', team: 'TOMSK', fin: ['TOMSK', 'Горячие Головы', 6, 2], go: 'tn:bofp:acl:table' },
+    { n: 'BofP Europa League 05.24', t: 'gold', img: 'europe-league', d: '22.05.24', team: 'Ұлы жүз', fin: ['Ұлы жүз', 'Огнестрелы', 1, 0], go: 'tn:bofp:bel:table' },
+    { n: 'Wimbledon · микст', t: 'gold', img: 'wimbledon-wta', d: '13.07.25', team: 'Мира Ветрова', tennis: true, fin: ['Смусенко / Ветрова', 'Орлов / Ли', 2, 1] },
+    { n: 'Roland Garros · пары', t: 'gold', img: 'atp-roland-garros', d: '07.06.25', team: 'Ruslan Ramazanov', tennis: true, fin: ['Смусенко / Рамазанов', 'Ким / Ли', 2, 0] },
+    { n: 'BofP Conference League 05.23', t: 'gold', img: 'conference-league', d: '30.05.23', team: 'TOMSK', fin: ['TOMSK', 'Жили-Были', 2, 0], go: 'tn:bofp:becl:table' },
+    { n: 'Alliance Europa League 03.24', t: 'sil', img: 'alliance-europe-league', d: '28.03.24', team: 'TOMSK', fin: ['TOMSK', 'Стратегический запас', 3, 1] },
+    { n: 'ATP 1000 Rome · пары', t: 'sil', img: 'atp-1000-rome', d: '19.05.25', team: 'Ruslan Ramazanov', tennis: true, fin: ['Смусенко / Рамазанов', 'Орлов / Миронов', 2, 1] },
+    { n: 'Alliance Conference League 09.22', t: 'sil', img: 'alliance-conference-league', d: '29.09.22', team: 'TOMSK', fin: ['TOMSK', 'Огнестрелы', 2, 1] },
+    { n: 'ATP US Open · пары', t: 'sil', img: 'atp-us-open-trophy', d: '06.09.24', team: 'Ruslan Ramazanov', tennis: true, fin: ['Смусенко / Рамазанов', 'Ким / Юсупов', 2, 1] },
+    { n: 'ATP Paris · пары', t: 'sil', img: 'atp-paris', d: '03.11.24', team: 'Ruslan Ramazanov', tennis: true, fin: ['Смусенко / Рамазанов', 'Ли / Белов', 2, 0] },
+  ].map(x => ({ ...x, tier: T_TIER[x.t][0], v: T_TIER[x.t][1], legend: x.t === 'leg', silver: x.t === 'sil' }));
+  const TIMG = t => PA(`trophies/${t.img}.webp`);
+  // the shelf: the most valuable in the middle, then alternating right and left, smaller towards the edges
+  const shelfOrder = () => { const by = TROPHIES.map((t, i) => ({ t, i })).sort((a, b) => b.t.v - a.t.v || b.t.d.split('.').reverse().join('').localeCompare(a.t.d.split('.').reverse().join(''))), out = [];
+    by.forEach((x, k) => { if (k % 2) out.push(x); else out.unshift(x); }); return out.map(x => ({ ...x, top: x === by[0] })); };
 
   /* ---------- state ---------- */
   const TABS = [['ov', 'Обзор'], ['mt', 'Матчи'], ['car', 'Карьера'], ['st', 'Статистика'], ['tr', 'Турниры'], ['cup', 'Трофеи']];
   const S = { P: null, tab: 'ov', role: 'fan', sport: 'fb', tseason: 'all', tsport: 'all', stack: [], hall: 0 };
 
   function header(P) {
-    const cups = TROPHIES.slice(0, 6);
     return `<header class="pf-hero" style="--pf-bg:${(BGS.find(b => b[0] === P.bg) || BGS[0])[2]}">
       <div class="pf-id">
         <button class="pf-fr fr-${P.frame}" ${P.me ? 'data-edit' : ''} aria-label="${P.me ? 'Рамка, аватар и фон' : esc(P.name)}">${avImg(P.av)}${P.me ? `<span class="pf-ed">${ICO.edit}</span>` : ''}</button>
         <div class="pf-who"><h1>${esc(P.name)} ${FLAG_KZ}</h1>
           <button class="pf-pwrb" data-radar aria-label="PWR ${P.pwr}: открыть радар">${plate(P.pwr)}</button>
           <span class="pf-aff">${esc(P.alliance)} · ${esc(P.team)}</span>
-          <span class="pf-soc"><button data-soc="fr"><b class="num">${P.friends}</b> ${pl(P.friends, 'друг', 'друга', 'друзей')}</button><button data-soc="sub"><b class="num">${P.subs}</b> ${pl(P.subs, 'подписчик', 'подписчика', 'подписчиков')}</button></span></div></div>
+          <button class="pf-subs" data-soc="sub" aria-label="Подписчики: ${P.subs}">${ICO.subs}<b class="num">${N(P.subs)}</b></button></div><span class="pf-since num">${ICO.cal}${P.since}</span></div>
       ${P.me ? '' : `<div class="pf-acts"><button class="pf-cta acc" data-follow>${P.friend ? ICO.check : ICO.add}${P.friend ? 'В друзьях' : 'В друзья'}</button><button class="pf-cta" data-follow2>Подписаться</button><button class="pf-cta" data-radar>${ICO.cmp}Сравнить PWR</button></div>`}
-      <span class="pf-since num">${ICO.cal}${P.since}</span>
-      <button class="pf-shelf" data-tab2="cup" aria-label="Трофеи: ${TROPHIES.length}">${cups.map((t, i) => `<img src="${PA(t.img + '.webp')}" alt="" style="--i:${i}">`).join('')}<span class="n num">${TROPHIES.length}${ICO.right}</span></button></header>`;
+      <div class="pf-shw"><button class="pf-shn num" data-tab2="cup">${TROPHIES.length} ${pl(TROPHIES.length, 'трофей', 'трофея', 'трофеев')}${ICO.right}</button>
+        <div class="pf-shelf" id="pfShelf">${shelfOrder().map(({ t, i, top }) => `<button class="pf-tro ${t.t}" ${top ? 'data-top' : ''} data-hall="${i}" aria-label="${esc(t.n)}"><img src="${TIMG(t)}" alt="" draggable="false"></button>`).join('')}</div></div></header>`;
   }
 
   function ovPane(P) {
@@ -210,7 +224,8 @@
       ${seasons.map(s => `<div class="pf-trh"><b>Сезон ${s}</b><span>R</span><span>И</span><span>Г</span><span>А</span></div><div class="pf-list">${list.filter(t => t.season === s).map(tourRow).join('')}</div>`).join('') || '<p class="pf-cap">Турниров нет</p>'}`;
   }
   function cupPane() {
-    return `<p class="pf-cap">Футбольные трофеи · ${TROPHIES.length}</p><div class="pf-cups">${TROPHIES.map((t, i) => `<button class="pf-cup ${t.legend ? 'leg' : t.silver ? 'sil' : ''}" data-hall="${i}"><small>${esc(t.tier)}</small><img src="${PA(t.img + '.webp')}" alt=""><b>${esc(t.n)}</b><span class="num">${t.d}</span><span class="tm">${crest(t.team)}${esc(t.team)}</span></button>`).join('')}</div>`;
+    const cell = t => `<button class="pf-cup ${t.legend ? 'leg' : t.silver ? 'sil' : ''}" data-hall="${TROPHIES.indexOf(t)}"><small>${esc(t.tier)}</small><img src="${TIMG(t)}" alt=""><b>${esc(t.n)}</b><span class="num">${t.d}</span><span class="tm">${t.tennis ? '' : crest(t.team)}${esc(t.team)}</span></button>`;
+    return [['Футбольные трофеи', TROPHIES.filter(t => !t.tennis)], ['Теннисные трофеи', TROPHIES.filter(t => t.tennis)]].map(([h, l]) => l.length ? `<p class="pf-cap">${h} · ${l.length}</p><div class="pf-cups">${l.map(cell).join('')}</div>` : '').join('');
   }
 
   /* ---------- sub-screens: transfer → league → clubs ---------- */
@@ -237,8 +252,8 @@
   }
   function hallSheet(i) {
     S.hall = i;
-    sheet(`<h3 class="pf-st">Зал славы</h3><div class="pf-hall" id="pfHall">${TROPHIES.map((t, k) => `<div class="pf-hs ${t.legend ? 'leg' : t.silver ? 'sil' : ''}"><small>${esc(t.tier)}</small><img src="${PA(t.img + '.webp')}" alt="${esc(t.n)}"><b>${esc(t.n)}</b><span class="tm">${crest(t.team)}${esc(t.team)} · <span class="num">${t.d}</span></span>
-      <p class="pf-cap">Финальный матч</p><button class="pf-mc" data-go="${t.go || 'toast:Архивный турнир откроется позже'}"><div class="pf-mh"><span class="rl">Финал</span><span class="cp num">${t.d}</span></div><div class="m done pf-m"><span class="m-time dated num"><b>${t.d.slice(0, 5)}</b></span><div class="m-teams">${[0, 1].map(j => `<div class="m-team ${t.fin[2 + j] < t.fin[3 - j] ? 'lose' : ''}">${crest(t.fin[j])}<span class="nm">${esc(t.fin[j])}</span></div>`).join('')}</div><div class="m-sc num done"><span class="${t.fin[2] < t.fin[3] ? 'lose' : ''}">${t.fin[2]}</span><span class="${t.fin[3] < t.fin[2] ? 'lose' : ''}">${t.fin[3]}</span></div></div></button></div>`).join('')}</div>
+    sheet(`<h3 class="pf-st">Зал славы</h3><div class="pf-hall" id="pfHall">${TROPHIES.map((t, k) => `<div class="pf-hs ${t.legend ? 'leg' : t.silver ? 'sil' : ''}"><small>${esc(t.tier)}</small><img src="${TIMG(t)}" alt="${esc(t.n)}"><b>${esc(t.n)}</b><span class="tm">${t.tennis ? '' : crest(t.team)}${esc(t.team)} · <span class="num">${t.d}</span></span>
+      <p class="pf-cap">Финальный матч</p><button class="pf-mc" data-go="${t.go || 'toast:Архивный турнир откроется позже'}"><div class="pf-mh"><span class="rl">Финал</span><span class="cp num">${t.d}</span></div><div class="m done pf-m"><span class="m-time dated num"><b>${t.d.slice(0, 5)}</b></span><div class="m-teams">${[0, 1].map(j => `<div class="m-team ${t.fin[2 + j] < t.fin[3 - j] ? 'lose' : ''}">${tcr(t.fin[j], t.tennis)}<span class="nm">${esc(t.fin[j])}</span></div>`).join('')}</div><div class="m-sc num done"><span class="${t.fin[2] < t.fin[3] ? 'lose' : ''}">${t.fin[2]}</span><span class="${t.fin[3] < t.fin[2] ? 'lose' : ''}">${t.fin[3]}</span></div></div></button></div>`).join('')}</div>
       <div class="pf-dots">${TROPHIES.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>`);
     const h = q('#pfHall'); h.scrollLeft = i * h.clientWidth;
     h.addEventListener('scroll', () => { const k = Math.round(h.scrollLeft / h.clientWidth); q('#pfSheet').querySelectorAll('.pf-dots i').forEach((d, j) => d.classList.toggle('on', j === k)); }, { passive: true });
@@ -267,16 +282,31 @@
       <div class="pf-scroll" id="pfScroll">${header(P)}<nav class="pf-tabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" data-tab2="${k}" aria-selected="${S.tab === k}">${l}</button>`).join('')}</nav><div class="pf-pane">${body}</div></div>`;
     const n = q('#pfScroll');
     if (keep) n.scrollTop = y;
-    onScroll();
-    const t = q('.pf-tabs [aria-selected="true"]'); if (t) t.scrollIntoView({ block: 'nearest', inline: 'center' });
+    onScroll(); shelfInit(keep);
+    const t = q('.pf-tabs [aria-selected="true"]'), nav = q('.pf-tabs'); if (t) nav.scrollLeft = t.offsetLeft - (nav.clientWidth - t.offsetWidth) / 2;   // sideways only
   }
-  function onScroll() { const sc = q('#pfScroll'), h = q('.pf-hero'); if (sc && h) q('#prof').classList.toggle('stuck', sc.scrollTop > h.offsetHeight - 40); }
+  // coverflow: the trophy nearest the middle is the biggest; a swipe moves the shelf, a tap opens the hall of fame
+  let shelfX = null;
+  function shelfLayout() {
+    const sh = q('#pfShelf'); if (!sh) return;
+    const W = sh.clientWidth, c = sh.scrollLeft + W / 2;
+    sh.querySelectorAll('.pf-tro').forEach(b => { const d = Math.min(1, Math.abs(b.offsetLeft + b.offsetWidth / 2 - c) / (W * 0.55));
+      b.style.setProperty('--s', (1 - d * 0.52).toFixed(3)); b.style.setProperty('--o', (1 - d * 0.45).toFixed(3)); });
+  }
+  function shelfInit(keep) {
+    const sh = q('#pfShelf'); if (!sh) return;
+    const mid = sh.querySelector('[data-top]') || sh.children[Math.floor(sh.children.length / 2)];
+    sh.scrollLeft = keep && shelfX != null ? shelfX : mid.offsetLeft + mid.offsetWidth / 2 - sh.clientWidth / 2;
+    shelfLayout();
+    sh.addEventListener('scroll', () => { shelfX = sh.scrollLeft; requestAnimationFrame(shelfLayout); }, { passive: true });
+  }
+  function onScroll() { const sc = q('#pfScroll'), h = q('.pf-hero'); if (sc && h) q('#prof').classList.toggle('stuck', sc.scrollTop >= h.offsetHeight - 60); }
   function setTab(k) {
     S.tab = k; draw(true);
-    const sc = q('#pfScroll'), h = q('.pf-hero'); if (sc && h && sc.scrollTop > h.offsetHeight) sc.scrollTop = h.offsetHeight;
+    const sc = q('#pfScroll'), h = q('.pf-hero'); if (sc && h && sc.scrollTop > h.offsetHeight - 52) { sc.scrollTop = h.offsetHeight - 52; onScroll(); }
   }
   function open(opts = {}) {
-    S.P = person(opts.name); S.tab = opts.tab || 'ov'; S.stack = []; S.role = 'fan';
+    S.P = person(opts.name); S.tab = opts.tab || 'ov'; shelfX = null; S.stack = []; S.role = 'fan';
     q('#prof').hidden = false; draw(); const sc = q('#pfScroll'); if (sc) sc.scrollTop = 0;
   }
   function close() { closeSheet(); const el = q('#prof'); if (el) { el.hidden = true; el.innerHTML = ''; } S.P = null; }

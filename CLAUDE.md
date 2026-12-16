@@ -50,7 +50,8 @@
 - Футбольный куш: one free kick a day (1 000 coins), then the player's own stake; 5 points hide ×0, ×0,4, ×1,1, ×1,25, ×2 — 95 % return per kick on average (5 % to us).
 
 ## Profile
-- Compact header: framed avatar left; name, flag, PWR on a plate (tap → PWR radar), alliance · team, friends and followers right; account date bottom right; a trophy shelf along the bottom edge.
+- Compact header: framed avatar left; name, flag, PWR on a plate (tap → PWR radar), alliance · team, followers only (with their icon) right; account date bottom right.
+- The trophy shelf (owner's art in `assets/profile/trophies`): a swipeable coverflow, the most valuable in the middle and biggest, smaller towards the edges, standing on one line with room between them; a tap on any trophy opens the hall of fame.
 - Tabs under the header: Обзор, Матчи, Карьера, Статистика, Турниры, Трофеи. The calendar is the first block of «Обзор».
 - Coins and the portfolio are not repeated in the profile (header balance, «Портфель» tab); tokens and inventory only in your own profile.
 - Career is one tab: role chips, the current club with PWR, actions (own profile) and the transfer history.

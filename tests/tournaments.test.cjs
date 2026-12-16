@@ -806,7 +806,9 @@ async function check(name, fn) {
       assert.match(await page.locator('.pf-hero h1').innerText(), /Юрий Смусенко/);
       assert.match(await page.locator('.pf-hero .pf-pwr').innerText(), /PWR\s*57/i);
       assert.match(await page.locator('.pf-since').innerText(), /^\d{2}\.\d{2}\.\d{2}$/, 'the account date, short');
-      assert.equal(await page.locator('.pf-shelf img').count(), 6, 'the trophy shelf in the header');
+      assert.ok(await page.locator('.pf-shelf .pf-tro').count() >= 10, 'the trophy shelf in the header, swiped sideways');
+      assert.ok(await page.locator('.pf-tro[data-top]').evaluate(e => +getComputedStyle(e).getPropertyValue('--s') > 0.95), 'the most valuable trophy stands in the middle, biggest');
+      assert.ok(await page.locator('.pf-subs').count() && !(await page.locator('.pf-hero').innerText()).match(/друз/i), 'followers only, with their icon');
       assert.deepEqual(await page.locator('.pf-tabs button').allInnerTexts(), ['ОБЗОР', 'МАТЧИ', 'КАРЬЕРА', 'СТАТИСТИКА', 'ТУРНИРЫ', 'ТРОФЕИ']);
       assert.equal((await page.locator('.pf-pane h2').first().innerText()).trim(), 'Календарь', 'the calendar comes first');
       assert.equal(await page.locator('.pf-pane .pf-m').first().locator('.m-team').count(), 2, 'matches in two lines');
@@ -817,7 +819,7 @@ async function check(name, fn) {
       await page.locator('[data-league="epl"]').click(); await page.waitForTimeout(200);
       assert.ok(await page.locator('.pf-cl').count() >= 10, 'fan clubs with PWR, price and players');
       await page.locator('#prof [data-back]').click(); await page.locator('#prof [data-back]').click(); await page.waitForTimeout(200);
-      await page.locator('.pf-tabs [data-tab2="cup"]').click(); await page.locator('[data-hall="0"]').click(); await page.waitForTimeout(300);
+      await page.locator('.pf-tabs [data-tab2="cup"]').click(); await page.locator('.pf-cup[data-hall="0"]').click(); await page.waitForTimeout(300);
       assert.equal(await page.locator('#pfSheet .pf-hs').first().locator('.m-team').count(), 2, 'the hall of fame shows the final in two lines');
       await page.locator('#pfScrim').click({ position: { x: 10, y: 10 } }); await page.waitForTimeout(300);
       await page.locator('[data-tab="cups"]').click(); await page.waitForTimeout(300);
